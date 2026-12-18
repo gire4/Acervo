@@ -1,0 +1,4 @@
+.git
+server/data
+server/test
+node_modules
