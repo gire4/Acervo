@@ -1,8 +1,9 @@
 // Servidor de contas do Faves.
-// Sem dependências externas: usa só módulos do Node (>= 22.5), com SQLite embutido.
+// Node >= 22.5. Banco: Postgres (com DATABASE_URL) ou o SQLite que vem no Node.
 //
 // Variáveis de ambiente:
 //   PORT             porta HTTP (padrão 3000)
+//   DATABASE_URL     endereço de um banco Postgres (ex.: Neon). Se vazio, usa SQLite.
 //   DB_PATH          arquivo do banco SQLite (padrão server/data/faves.db)
 //   ALLOWED_ORIGINS  sites que podem chamar a API de outro domínio, separados por vírgula
 //                    (ex.: https://gire4.github.io). Não precisa se o site for servido por aqui.
@@ -14,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
-import { DatabaseSync } from 'node:sqlite';
+import { openStore } from './store.js';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -29,50 +30,7 @@ const MAX_BODY = 8 * 1024 * 1024; // a estante pode ter fotos em base64
 const scrypt = promisify(crypto.scrypt);
 
 // ---------- banco ----------
-if (DB_PATH !== ':memory:') fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-const db = new DatabaseSync(DB_PATH);
-db.exec(`
-PRAGMA journal_mode = WAL;
-PRAGMA foreign_keys = ON;
-CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY,
-  username TEXT NOT NULL,
-  username_lc TEXT NOT NULL UNIQUE,
-  email TEXT NOT NULL UNIQUE,
-  pass TEXT NOT NULL,
-  bio TEXT NOT NULL DEFAULT '',
-  created_at INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS sessions (
-  token_hash TEXT PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
-CREATE TABLE IF NOT EXISTS states (
-  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  data TEXT NOT NULL,
-  updated_at INTEGER NOT NULL
-);
-`);
-
-const q = {
-  userByLogin: db.prepare('SELECT * FROM users WHERE username_lc = ? OR email = ?'),
-  userById: db.prepare('SELECT * FROM users WHERE id = ?'),
-  taken: db.prepare('SELECT 1 FROM users WHERE username_lc = ? OR email = ?'),
-  addUser: db.prepare('INSERT INTO users (username, username_lc, email, pass, created_at) VALUES (?, ?, ?, ?, ?)'),
-  setBio: db.prepare('UPDATE users SET bio = ? WHERE id = ?'),
-  setPass: db.prepare('UPDATE users SET pass = ? WHERE id = ?'),
-  addSession: db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'),
-  session: db.prepare('SELECT * FROM sessions WHERE token_hash = ?'),
-  delSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
-  delOtherSessions: db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?'),
-  delExpired: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
-  getState: db.prepare('SELECT data, updated_at FROM states WHERE user_id = ?'),
-  putState: db.prepare(`INSERT INTO states (user_id, data, updated_at) VALUES (?, ?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
-};
+const db = await openStore({ databaseUrl: process.env.DATABASE_URL, dbPath: DB_PATH });
 
 // ---------- senhas e sessões ----------
 async function hashPassword(pw) {
@@ -91,21 +49,21 @@ async function checkPassword(pw, stored) {
 const DUMMY_HASH = await hashPassword(crypto.randomBytes(12).toString('hex'));
 
 const sha = t => crypto.createHash('sha256').update(t).digest('hex');
-function newSession(userId) {
+async function newSession(userId) {
   const token = crypto.randomBytes(32).toString('base64url');
   const now = Date.now();
-  q.addSession.run(sha(token), userId, now, now + SESSION_DAYS * 864e5);
+  await db.addSession(sha(token), userId, now, now + SESSION_DAYS * 864e5);
   return token;
 }
-function auth(req) {
+async function auth(req) {
   const m = /^Bearer ([A-Za-z0-9_-]{20,})$/.exec(req.headers.authorization || '');
   if (!m) return null;
-  const s = q.session.get(sha(m[1]));
+  const s = await db.session(sha(m[1]));
   if (!s || s.expires_at < Date.now()) return null;
-  const user = q.userById.get(s.user_id);
+  const user = await db.userById(s.user_id);
   return user ? { user, tokenHash: s.token_hash } : null;
 }
-setInterval(() => q.delExpired.run(Date.now()), 36e5).unref();
+setInterval(() => db.delExpired(Date.now()).catch(e => console.error(e)), 36e5).unref();
 
 // ---------- limite de tentativas ----------
 const hits = new Map();
@@ -181,20 +139,20 @@ const routes = {
     const pass = await hashPassword(password);
     let id;
     try {
-      if (q.taken.get(username.toLowerCase(), email)) throw new HttpError(409, 'Usuário ou e-mail já cadastrado.');
-      id = Number(q.addUser.run(username, username.toLowerCase(), email, pass, Date.now()).lastInsertRowid);
+      if (await db.taken(username.toLowerCase(), email)) throw new HttpError(409, 'Usuário ou e-mail já cadastrado.');
+      id = await db.addUser(username, username.toLowerCase(), email, pass, Date.now());
     } catch (e) {
       if (e instanceof HttpError) throw e;
-      if (/UNIQUE/.test(e.message)) throw new HttpError(409, 'Usuário ou e-mail já cadastrado.');
+      if (/UNIQUE|duplicate key/i.test(e.message)) throw new HttpError(409, 'Usuário ou e-mail já cadastrado.');
       throw e;
     }
     let state = null;
     if (b.state && typeof b.state === 'object') {
       const now = Date.now();
-      q.putState.run(id, JSON.stringify(b.state), now);
+      await db.putState(id, JSON.stringify(b.state), now);
       state = { data: b.state, updatedAt: now };
     }
-    return [201, { token: newSession(id), user: publicUser(q.userById.get(id)), state }];
+    return [201, { token: await newSession(id), user: publicUser(await db.userById(id)), state }];
   },
 
   'POST /api/login': async (req) => {
@@ -203,36 +161,36 @@ const routes = {
     if (!login || !password) throw new HttpError(400, 'Preencha usuário e senha.');
     const ipKey = 'login-ip:' + ip(req), accKey = 'login-acc:' + login;
     if (limited(ipKey, 30, 9e5) || limited(accKey, 8, 9e5)) throw new HttpError(429, 'Muitas tentativas. Aguarde alguns minutos.');
-    const user = q.userByLogin.get(login, login);
+    const user = await db.userByLogin(login);
     const ok = await checkPassword(password.slice(0, 200), user ? user.pass : DUMMY_HASH);
     if (!user || !ok) throw new HttpError(401, 'Usuário ou senha incorretos.');
     clearLimit(accKey);
-    const s = q.getState.get(user.id);
-    return [200, { token: newSession(user.id), user: publicUser(user), state: s ? { data: JSON.parse(s.data), updatedAt: s.updated_at } : null }];
+    const s = await db.getState(user.id);
+    return [200, { token: await newSession(user.id), user: publicUser(user), state: s ? { data: JSON.parse(s.data), updatedAt: s.updated_at } : null }];
   },
 
   'POST /api/logout': async (req) => {
-    const a = auth(req);
-    if (a) q.delSession.run(a.tokenHash);
+    const a = await auth(req);
+    if (a) await db.delSession(a.tokenHash);
     return [204];
   },
 
   'GET /api/me': async (req, a) => {
-    const s = q.getState.get(a.user.id);
+    const s = await db.getState(a.user.id);
     return [200, { user: publicUser(a.user), state: s ? { data: JSON.parse(s.data), updatedAt: s.updated_at } : null }];
   },
 
   'PUT /api/me': async (req, a) => {
     const b = await readJson(req);
-    if (typeof b.bio === 'string') q.setBio.run(b.bio.slice(0, 160), a.user.id);
-    return [200, { user: publicUser(q.userById.get(a.user.id)) }];
+    if (typeof b.bio === 'string') await db.setBio(b.bio.slice(0, 160), a.user.id);
+    return [200, { user: publicUser(await db.userById(a.user.id)) }];
   },
 
   'PUT /api/state': async (req, a) => {
     const b = await readJson(req);
     if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) throw new HttpError(400, 'Estado inválido.');
     const now = Date.now();
-    q.putState.run(a.user.id, JSON.stringify(b.data), now);
+    await db.putState(a.user.id, JSON.stringify(b.data), now);
     return [200, { updatedAt: now }];
   },
 
@@ -243,8 +201,8 @@ const routes = {
     if (!(await checkPassword(cur.slice(0, 200), a.user.pass))) throw new HttpError(403, 'A senha atual está errada.');
     if (next.length < 8) throw new HttpError(400, 'A nova senha precisa ter pelo menos 8 caracteres.');
     if (next.length > 200) throw new HttpError(400, 'Senha longa demais.');
-    q.setPass.run(await hashPassword(next), a.user.id);
-    q.delOtherSessions.run(a.user.id, a.tokenHash); // sai dos outros aparelhos
+    await db.setPass(await hashPassword(next), a.user.id);
+    await db.delOtherSessions(a.user.id, a.tokenHash); // sai dos outros aparelhos
     return [204];
   },
 };
@@ -270,6 +228,7 @@ function serveStatic(req, res, pathname) {
 }
 
 // ---------- servidor ----------
+export { db };
 export const server = http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://x');
   if (!pathname.startsWith('/api/')) {
@@ -284,7 +243,7 @@ export const server = http.createServer(async (req, res) => {
   if (!fn) return send(res, 404, { error: 'Rota não encontrada.' });
   try {
     let a = null;
-    if (!PUBLIC.has(key)) { a = auth(req); if (!a) throw new HttpError(401, 'Sessão expirada. Entre de novo.'); }
+    if (!PUBLIC.has(key)) { a = await auth(req); if (!a) throw new HttpError(401, 'Sessão expirada. Entre de novo.'); }
     const [status, body] = await fn(req, a);
     send(res, status, body);
   } catch (e) {
@@ -295,5 +254,5 @@ export const server = http.createServer(async (req, res) => {
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  server.listen(PORT, () => console.log(`Faves rodando em http://localhost:${PORT}`));
+  server.listen(PORT, () => console.log(`Faves rodando em http://localhost:${PORT} (banco: ${db.kind})`));
 }

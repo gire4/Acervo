@@ -4,9 +4,14 @@
   "private": true,
   "description": "Servidor de contas do Faves: cadastro, login e sincronização da estante",
   "type": "module",
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }
