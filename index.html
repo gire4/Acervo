@@ -505,15 +505,33 @@ function loadRemote(k){if(RP[k]&&RP[k].busy)return RP[k].busy;RP[k]=RP[k]||{};
   .finally(()=>{const h=location.hash.toLowerCase();if(h.endsWith('-'+k)||/^#(home|feed)?$/.test(h))render()})}
 /* atualiza quem você segue */
 st.fol.filter(k=>typeof k==='string'&&k[0]==='@').slice(0,30).forEach(k=>loadRemote(k));
-/* busca do topo: também procura pessoas cadastradas */
-const _srch3=srch;let SRT=0,SRQ='';
-srch=function(q){_srch3(q);const t=q.trim().replace(/^@/,'').toLowerCase();clearTimeout(SRT);SRQ=t;if(t.length<2)return;
- SRT=setTimeout(async()=>{try{const r=await api('search?q='+encodeURIComponent(t)),box=$('#sr');if(SRQ!==t||!box)return;
-  const old=box.querySelector('.srp');if(old)old.remove();
-  const us=r.users.filter(u=>{const h='@'+u.username.toLowerCase();return!(SES&&u.username.toLowerCase()===String(U.me.h||'').toLowerCase())&&!box.querySelector(`a[href="#u-${h}"]`)});
-  if(!us.length)return;
-  box.insertAdjacentHTML('afterbegin',`<div class="srp">${us.map(u=>{const h=u.username.toLowerCase(),n=u.displayName||u.username;return`<a href="#u-@${E(h)}" onclick="$('#q').value=''"><i style="--a:#d8c8fb;--b:#b5e6fb;border-radius:50%;height:26px;display:grid;place-items:center;color:#15130e;font-style:normal;font-weight:700;font-size:13px">${E(n[0].toUpperCase())}</i><div>${E(n)}<br><small>@${E(u.username)} · ${st.fol.includes('@'+h)?'você segue':'ver perfil'}</small></div></a>`}).join('')}</div>`);
-  box.style.display='block'}catch(e){}},300)};
+/* ===== busca do topo =====
+   1º obras, separadas por categoria; 2º perfis de pessoas.
+   Se o nome bate com obras e com pessoas, aparecem as duas seções. Começando com @, perfis vêm primeiro. */
+document.head.insertAdjacentHTML('beforeend','<style>#sr{max-height:min(72vh,640px);overflow-y:auto}#sr .srh{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);padding:10px 12px 4px}#sr .srh~.srh{border-top:1px solid var(--ln);margin-top:4px}#sr .sav{border-radius:50%;height:26px;display:grid;place-items:center;color:#15130e;font-style:normal;font-weight:700;font-size:13px;background-size:cover;background-position:center}#sr .srf{border-top:1px solid var(--ln)}</style>');
+const SCAT=['filme','serie','anime','manga','livro','jogo','hq','musica'],SPC={};let SRT=0;
+const sRow=x=>`<a href="#i-${x.id}" onclick="$('#q').value=''"><i style="--a:${x.a};--b:${x.z};${x.p?`background:url('${E(x.p)}') center/cover`:''}"></i><div>${E(x.t)}<br><small>${E(x.y)}${x.b&&x.c!=='filme'?' · '+E(String(x.b).split(',')[0]):''}</small></div></a>`;
+const pRow=(href,n,h,av)=>`<a href="${href}" onclick="$('#q').value=''"><i class="sav" style="--a:#d8c8fb;--b:#b5e6fb;${av?`background-image:url(${av})`:''}">${av?'':E(String(n||h||'?')[0].toUpperCase())}</i><div>${E(n)}<br><small>@${E(h)} · ${st.fol.includes(href.slice(3))?'você segue':'ver perfil'}</small></div></a>`;
+srch=function(q){const r=$('#sr'),t=q.trim();if(!t){r.style.display='none';return}
+ const at=t[0]==='@',f=fold(t.replace(/^@+/,''));if(!f){r.style.display='none';return}
+ /* obras: catálogo + filmes (carregados na primeira busca) */
+ const sc=x=>{const tt=fold(x.t);return tt===f?0:tt.startsWith(f)?1:tt.includes(f)?2:3},by={};
+ if(!at){Object.values(I).forEach(x=>{if(!C[x.c])return;const ok=fold(x.t).includes(f)||(x.o&&fold(x.o).includes(f))||(x.c!=='filme'&&fold(x.b||'').includes(f));if(ok)(by[x.c]=by[x.c]||[]).push(x)});
+  if(FM){const ids=new Set((by.filme||[]).map(x=>x.id));FM.filter(m=>fold(m.t).includes(f)||(m.o&&fold(m.o).includes(f))).slice(0,12).forEach(m=>{const id=mkMovie(m);if(!ids.has(id)){ids.add(id);(by.filme=by.filme||[]).push(I[id])}})}
+  else loadFM().then(()=>{if($('#q').value.trim()===t)srch(t)})}
+ const works=SCAT.filter(c=>by[c]&&by[c].length).map(c=>`<div class="srh">${C[c]}</div>`+by[c].sort((a,b)=>sc(a)-sc(b)||(b.v||0)-(a.v||0)).slice(0,c==='filme'?5:4).map(sRow).join('')).join('');
+ /* perfis: os da página + os cadastrados no servidor */
+ const me=SES?String(U.me.h||'').toLowerCase():'',ps=[],seen=new Set();
+ Object.keys(U).filter(u=>u!=='me').forEach(u=>{const x=U[u],h=x.h||x.n;if((fold(x.n).includes(f)||fold(h).includes(f))&&h.toLowerCase()!==me){seen.add('@'+h.toLowerCase());ps.push(pRow('#u-'+u,x.n,h,x.pf&&x.pf.av))}});
+ const k=f.slice(0,40),sv=SPC[k];
+ if(sv)sv.forEach(u=>{const h=u.username.toLowerCase();if(!seen.has('@'+h)&&h!==me){seen.add('@'+h);ps.push(pRow('#u-@'+h,u.displayName||u.username,u.username))}});
+ else if(k.length>=2){clearTimeout(SRT);SRT=setTimeout(async()=>{try{const r2=await api('search?q='+encodeURIComponent(k));SPC[k]=r2.users||[]}catch(e){SPC[k]=[]}const v=$('#q').value.trim();if(v&&fold(v.replace(/^@+/,''))===f)srch(v)},300)}
+ const people=ps.length?'<div class="srh">Perfis</div>'+ps.slice(0,6).join(''):'';
+ const wait=!sv&&k.length>=2?'<div class="em" style="border:0;padding:8px 12px;font-size:13px">Procurando perfis…</div>':'';
+ const none=!works&&!people&&!wait&&FM?`<div class="em" style="border:0;padding:16px">Nenhum resultado para “${E(t)}”.</div>`:'';
+ r.innerHTML=(at?people+(people?'':wait)+works:works+people+(people||works?'':wait))+none
+  +(!at?`<div class="srf">${by.filme||FM?`<a href="#library-filme" onclick="FS.q=$('#q').value;FS.n=36;liveSearch();$('#q').value=''"><div>Ver todos os filmes com “${E(t)}” <span style="color:var(--ac)">em Filmes</span></div></a>`:''}<a href="#submit" onclick="$('#q').value=''"><div>${works?'Não achou o conteúdo?':'Não achou a obra?'} <span style="color:var(--ac)">Enviar conteúdo para análise</span></div></a></div>`:'');
+ r.style.display='block'};
 if(/^#(u|m)-@/i.test(location.hash))render();
 </script>
 </body>
