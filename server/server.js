@@ -29,6 +29,10 @@ const SESSION_DAYS = 30;
 const MAX_BODY = 8 * 1024 * 1024; // a estante pode ter fotos em base64
 const scrypt = promisify(crypto.scrypt);
 
+// busca ignora acentos e maiúsculas: "João" acha com "joao"
+const fold = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const searchKey = (username, name) => fold(`${username} ${name || ''}`);
+
 // ---------- banco ----------
 // O servidor liga mesmo se o banco falhar, e tenta de novo a cada 10 s.
 // Assim /api/health mostra o erro em vez de o serviço cair.
@@ -38,6 +42,8 @@ export const ready = (async () => {
   for (;;) {
     try {
       db = await openStore({ databaseUrl: process.env.DATABASE_URL, dbPath: DB_PATH });
+      // contas antigas ganham a chave de busca sem acento
+      for (const u of await db.missingKeys()) await db.setKey(u.id, searchKey(u.username, u.display_name));
       dbError = null;
       console.log(`Banco conectado (${db.kind})`);
       return;
@@ -183,7 +189,7 @@ const routes = {
     let id;
     try {
       if (await db.taken(username.toLowerCase(), email)) throw new HttpError(409, (await db.handleTaken(username)) ? 'Esse @ já está em uso. Escolha outro.' : 'Esse e-mail já está cadastrado.');
-      id = await db.addUser(username, username, email, pass, Date.now(), displayName);
+      id = await db.addUser(username, username, email, pass, Date.now(), displayName, searchKey(username, displayName));
     } catch (e) {
       if (e instanceof HttpError) throw e;
       if (/UNIQUE|duplicate key/i.test(e.message)) throw new HttpError(409, 'Esse @ ou e-mail já está em uso.');
@@ -226,7 +232,7 @@ const routes = {
   'PUT /api/me': async (req, a) => {
     const b = await readJson(req);
     if (typeof b.bio === 'string') await db.setBio(b.bio.slice(0, 160), a.user.id);
-    if (b.displayName !== undefined) await db.setDisplayName(checkName(b.displayName), a.user.id);
+    if (b.displayName !== undefined) { const dn = checkName(b.displayName); await db.setDisplayName(dn, a.user.id, searchKey(a.user.username, dn)); }
     return [200, { user: publicUser(await db.userById(a.user.id)) }];
   },
 
@@ -248,7 +254,7 @@ const routes = {
 
   'GET /api/search': async (req, a, url) => {
     if (limited('search:' + ip(req), 120, 6e4)) throw new HttpError(429, 'Muitas buscas. Aguarde um pouco.');
-    const q = str(url.searchParams.get('q')).trim().replace(/^@/, '').toLowerCase().slice(0, 40);
+    const q = fold(str(url.searchParams.get('q')).trim().replace(/^@/, '')).replace(/\s+/g, ' ').slice(0, 40);
     if (q.length < 2) return [200, { users: [] }];
     const like = '%' + q.replace(/[\\%_]/g, m => '\\' + m) + '%';
     const rows = await db.search(like, 8);

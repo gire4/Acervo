@@ -125,3 +125,13 @@ test('@, nome de exibição, busca e perfil público', async () => {
   assert.equal((await call('PUT', '/api/me', { displayName: '' }, up.body.token)).status, 400);
   assert.equal((await call('POST', '/api/login', { login: '@BIA.reads', password: '12345678' })).status, 200);
 });
+
+test('busca de pessoas ignora acentos e maiúsculas', async () => {
+  const up = await call('POST', '/api/signup', { displayName: 'João Ávila', username: 'jao.avila', email: 'joao@ex.com', password: '12345678' });
+  assert.equal(up.status, 201);
+  for (const q of ['joão', 'JOAO', 'avila', 'Ávila', 'joão áv', '@jao.av'])
+    assert.deepEqual((await call('GET', '/api/search?q=' + encodeURIComponent(q))).body.users.map(u => u.username), ['jao.avila'], q);
+  await call('PUT', '/api/me', { displayName: 'Zé Ninguém' }, up.body.token);
+  assert.deepEqual((await call('GET', '/api/search?q=ze ning')).body.users.map(u => u.username), ['jao.avila']);
+  assert.deepEqual((await call('GET', '/api/search?q=joao')).body.users, []);
+});
