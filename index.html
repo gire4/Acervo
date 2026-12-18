@@ -511,7 +511,7 @@ st.fol.filter(k=>typeof k==='string'&&k[0]==='@').slice(0,30).forEach(k=>loadRem
 document.head.insertAdjacentHTML('beforeend','<style>#sr{max-height:min(72vh,640px);overflow-y:auto}#sr .srh{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);padding:10px 12px 4px}#sr .srh~.srh{border-top:1px solid var(--ln);margin-top:4px}#sr .sav{border-radius:50%;height:26px;display:grid;place-items:center;color:#15130e;font-style:normal;font-weight:700;font-size:13px;background-size:cover;background-position:center}#sr .srf{border-top:1px solid var(--ln)}</style>');
 const SCAT=['filme','serie','anime','manga','livro','jogo','hq','musica'],SPC={};let SRT=0;
 const sRow=x=>`<a href="#i-${x.id}" onclick="$('#q').value=''"><i style="--a:${x.a};--b:${x.z};${x.p?`background:url('${E(x.p)}') center/cover`:''}"></i><div>${E(x.t)}<br><small>${E(x.y)}${x.b&&x.c!=='filme'?' · '+E(String(x.b).split(',')[0]):''}</small></div></a>`;
-const pRow=(href,n,h,av)=>`<a href="${href}" onclick="$('#q').value=''"><i class="sav" style="--a:#d8c8fb;--b:#b5e6fb;${av?`background-image:url(${av})`:''}">${av?'':E(String(n||h||'?')[0].toUpperCase())}</i><div>${E(n)}<br><small>@${E(h)} · ${st.fol.includes(href.slice(3))?'você segue':'ver perfil'}</small></div></a>`;
+const pRow=(href,n,h,av,tag)=>`<a href="${href}" onclick="$('#q').value=''"><i class="sav" style="--a:#d8c8fb;--b:#b5e6fb;${av?`background-image:url(${av})`:''}">${av?'':E(String(n||h||'?')[0].toUpperCase())}</i><div>${E(n)}<br><small>@${E(h)} · ${tag||(st.fol.includes(href.slice(3))?'você segue':'ver perfil')}</small></div></a>`;
 srch=function(q){const r=$('#sr'),t=q.trim();if(!t){r.style.display='none';return}
  const at=t[0]==='@',f=fold(t.replace(/^@+/,''));if(!f){r.style.display='none';return}
  /* obras: catálogo + filmes (carregados na primeira busca) */
@@ -522,6 +522,7 @@ srch=function(q){const r=$('#sr'),t=q.trim();if(!t){r.style.display='none';retur
  const works=SCAT.filter(c=>by[c]&&by[c].length).map(c=>`<div class="srh">${C[c]}</div>`+by[c].sort((a,b)=>sc(a)-sc(b)||(b.v||0)-(a.v||0)).slice(0,c==='filme'?5:4).map(sRow).join('')).join('');
  /* perfis: os da página + os cadastrados no servidor */
  const me=SES?String(U.me.h||'').toLowerCase():'',ps=[],seen=new Set();
+ if(me){seen.add('@'+me);if(fold(U.me.n).includes(f)||fold(me).includes(f))ps.push(pRow('#u-me',U.me.n,U.me.h,st.pf.av,'é você'))}
  Object.keys(U).filter(u=>u!=='me').forEach(u=>{const x=U[u],h=x.h||x.n;if((fold(x.n).includes(f)||fold(h).includes(f))&&h.toLowerCase()!==me){seen.add('@'+h.toLowerCase());ps.push(pRow('#u-'+u,x.n,h,x.pf&&x.pf.av))}});
  const k=f.slice(0,40),sv=SPC[k];
  if(sv)sv.forEach(u=>{const h=u.username.toLowerCase();if(!seen.has('@'+h)&&h!==me){seen.add('@'+h);ps.push(pRow('#u-@'+h,u.displayName||u.username,u.username))}});
