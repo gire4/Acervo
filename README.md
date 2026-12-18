@@ -51,7 +51,7 @@ Testes: `cd server && npm test`. Para testar também com Postgres, passe um banc
 ### No ar (grátis): Render + Neon
 - **Neon** (neon.tech) guarda o banco. No painel do projeto, o botão **Connect** mostra o endereço do banco (começa com `postgresql://`). Esse endereço tem a senha do banco: não coloque no código nem mostre para ninguém.
 - **Render** (render.com) roda o servidor, usando o `render.yaml` deste repositório: **New > Blueprint**, escolha este repositório e cole o endereço do Neon em `DATABASE_URL`.
-- No `index.html`, `<meta name="faves-api" content="...">` aponta para o endereço do Render, para o login funcionar no GitHub Pages. O servidor aceita chamadas de `https://gire4.github.io` (variável `ALLOWED_ORIGINS`).
+- No `index.html`, `<meta name="faves-api" content="https://faves-mldk.onrender.com">` aponta para o endereço do Render, para o login funcionar no GitHub Pages. O servidor aceita chamadas de `https://gire4.github.io` (variável `ALLOWED_ORIGINS`).
 
 No plano grátis o Render "dorme" após uns 15 minutos sem uso. A primeira visita depois disso pode levar até 1 minuto, e o site avisa isso na tela de login.
 
