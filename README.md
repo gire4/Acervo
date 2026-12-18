@@ -31,7 +31,8 @@ O site lê o `tmdb.json` direto do GitHub, então a lista nova aparece logo depo
 A pasta `server/` tem o servidor de contas, em Node.js 22.5 ou mais novo. Ele guarda os dados num banco Postgres (no ar, usamos o Neon) ou, no computador, num arquivo SQLite.
 
 O que ele faz:
-- Cadastro e login com usuário ou e-mail. A senha é guardada com hash scrypt e sal próprio, nunca em texto.
+- Cadastro com nome de exibição e @ (único, conferido enquanto a pessoa digita). Login com @ ou e-mail.
+- Busca de pessoas pelo nome ou pelo @, e perfil público em `#u-@usuario` (sem e-mail nem coleções privadas). A senha é guardada com hash scrypt e sal próprio, nunca em texto.
 - Sessão por token, válida por 30 dias. O token fica no navegador, e o servidor guarda só o hash dele.
 - A estante, o perfil e a biografia ficam no servidor, então dá para entrar de qualquer aparelho. O site salva no navegador na hora e envia ao servidor logo depois.
 - Troca de senha (os outros aparelhos saem da conta).

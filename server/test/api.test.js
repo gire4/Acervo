@@ -25,7 +25,8 @@ const call = async (method, path, body, token) => {
 test('cadastro, login, estante e logout', async () => {
   const up = await call('POST', '/api/signup', { username: 'Luna.Pixel', email: 'Luna@Ex.com', password: 'senha-forte-1', state: { lib: { zelda: { s: 'done' } } } });
   assert.equal(up.status, 201);
-  assert.equal(up.body.user.username, 'Luna.Pixel');
+  assert.equal(up.body.user.username, 'luna.pixel');
+  assert.equal(up.body.user.displayName, 'luna.pixel');
   assert.equal(up.body.user.email, 'luna@ex.com');
   assert.ok(up.body.token.length > 30);
 
@@ -84,4 +85,43 @@ test('CORS só para origens liberadas e site estático sem vazar arquivos', asyn
   assert.match(await home.text(), /faves/);
   for (const p of ['/server/server.js', '/.git/config', '/%2e%2e/etc/passwd', '/scripts/atualizar-filmes.mjs'])
     assert.equal((await fetch(base + p)).status, 404, p);
+});
+
+test('@, nome de exibição, busca e perfil público', async () => {
+  assert.deepEqual((await call('GET', '/api/handle?u=@bia.reads')).body, { handle: 'bia.reads', valid: true, available: true });
+  assert.equal((await call('GET', '/api/handle?u=a')).body.valid, false);
+
+  const bad = await call('POST', '/api/signup', { displayName: '<b>oi</b>', username: 'bia.reads', email: 'bia@ex.com', password: '12345678' });
+  assert.equal(bad.status, 400);
+  const up = await call('POST', '/api/signup', { displayName: '  Bia   Lima ', username: '@Bia.Reads', email: 'bia@ex.com', password: '12345678',
+    state: { lib: { dune: { s: 'done', r: 5, f: 1 } }, coins: 999, fol: ['kai', 'noa'], sub: [{ t: 'segredo' }],
+      cols: [{ id: 'c1', n: 'Pública', p: 'pub', o: 'me', it: ['dune'] }, { id: 'c2', n: 'Secreta', p: 'priv', o: 'me', it: [] }, { id: 'c4', n: 'De outra', p: 'pub', o: 'kai', it: [] }] } });
+  assert.equal(up.status, 201);
+  assert.equal(up.body.user.username, 'bia.reads');
+  assert.equal(up.body.user.displayName, 'Bia Lima');
+  assert.equal((await call('GET', '/api/handle?u=BIA.READS')).body.available, false);
+
+  const dup = await call('POST', '/api/signup', { displayName: 'Outra', username: 'bia.reads', email: 'outra@ex.com', password: '12345678' });
+  assert.equal(dup.status, 409);
+  assert.match(dup.body.error, /@ já está em uso/);
+
+  const byName = await call('GET', '/api/search?q=lima');
+  assert.deepEqual(byName.body.users.map(u => u.username), ['bia.reads']);
+  assert.equal((await call('GET', '/api/search?q=@bia')).body.users[0].displayName, 'Bia Lima');
+  assert.deepEqual((await call('GET', '/api/search?q=%25%25')).body.users, []);
+  assert.equal(JSON.stringify(byName.body).includes('bia@ex.com'), false);
+
+  const pr = await call('GET', '/api/profile?u=@bia.reads');
+  assert.equal(pr.status, 200);
+  const prof = pr.body.profile;
+  assert.equal(prof.displayName, 'Bia Lima');
+  assert.deepEqual(prof.cols.map(c => c.n), ['Pública']);
+  assert.equal(prof.following, 2);
+  const text = JSON.stringify(pr.body);
+  for (const leak of ['bia@ex.com', 'Secreta', 'segredo', '999', 'scrypt']) assert.equal(text.includes(leak), false, leak);
+  assert.equal((await call('GET', '/api/profile?u=ninguem')).status, 404);
+
+  assert.equal((await call('PUT', '/api/me', { displayName: 'Bia L.' }, up.body.token)).body.user.displayName, 'Bia L.');
+  assert.equal((await call('PUT', '/api/me', { displayName: '' }, up.body.token)).status, 400);
+  assert.equal((await call('POST', '/api/login', { login: '@BIA.reads', password: '12345678' })).status, 200);
 });
