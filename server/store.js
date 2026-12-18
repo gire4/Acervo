@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS states (
   data TEXT NOT NULL,
   updated_at BIGINT NOT NULL
 );
-ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT '';`);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS search_key TEXT NOT NULL DEFAULT '';`);
   const one = async (sql, args) => row((await pool.query(sql, args)).rows[0]);
   const run = (sql, args) => pool.query(sql, args);
   return {
@@ -44,13 +45,15 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT ''
     userByLogin: login => one('SELECT * FROM users WHERE username_lc = $1 OR email = $1', [login]),
     userById: id => one('SELECT * FROM users WHERE id = $1', [id]),
     taken: async (ulc, email) => !!(await one('SELECT 1 AS x FROM users WHERE username_lc = $1 OR email = $2', [ulc, email])),
-    addUser: async (u, ulc, email, pass, now, dn) => (await one('INSERT INTO users (username, username_lc, email, pass, created_at, display_name) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [u, ulc, email, pass, now, dn || ''])).id,
+    addUser: async (u, ulc, email, pass, now, dn, key) => (await one('INSERT INTO users (username, username_lc, email, pass, created_at, display_name, search_key) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id', [u, ulc, email, pass, now, dn || '', key || ''])).id,
+    missingKeys: async () => (await pool.query("SELECT id, username, display_name FROM users WHERE search_key = ''")).rows,
+    setKey: (id, key) => run('UPDATE users SET search_key = $1 WHERE id = $2', [key, id]),
     userByHandle: h => one('SELECT * FROM users WHERE username_lc = $1', [h]),
     handleTaken: async h => !!(await one('SELECT 1 AS x FROM users WHERE username_lc = $1', [h])),
     search: async (like, limit) => (await pool.query(`SELECT username, display_name, bio FROM users
-      WHERE username_lc LIKE $1 ESCAPE '\\' OR lower(display_name) LIKE $1 ESCAPE '\\'
+      WHERE search_key LIKE $1 ESCAPE '\\'
       ORDER BY (username_lc LIKE $1 ESCAPE '\\') DESC, username_lc LIMIT $2`, [like, limit])).rows,
-    setDisplayName: (dn, id) => run('UPDATE users SET display_name = $1 WHERE id = $2', [dn, id]),
+    setDisplayName: (dn, id, key) => run('UPDATE users SET display_name = $1, search_key = $3 WHERE id = $2', [dn, id, key]),
     setBio: (bio, id) => run('UPDATE users SET bio = $1 WHERE id = $2', [bio, id]),
     setPass: (pass, id) => run('UPDATE users SET pass = $1 WHERE id = $2', [pass, id]),
     addSession: (h, uid, now, exp) => run('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES ($1,$2,$3,$4)', [h, uid, now, exp]),
@@ -95,17 +98,21 @@ CREATE TABLE IF NOT EXISTS states (
 );`);
   if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'display_name'))
     db.exec("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
+  if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'search_key'))
+    db.exec("ALTER TABLE users ADD COLUMN search_key TEXT NOT NULL DEFAULT ''");
   const p = sql => db.prepare(sql);
   const s = {
     userByLogin: p('SELECT * FROM users WHERE username_lc = ? OR email = ?'),
     userById: p('SELECT * FROM users WHERE id = ?'),
     taken: p('SELECT 1 FROM users WHERE username_lc = ? OR email = ?'),
-    addUser: p('INSERT INTO users (username, username_lc, email, pass, created_at, display_name) VALUES (?, ?, ?, ?, ?, ?)'),
+    addUser: p('INSERT INTO users (username, username_lc, email, pass, created_at, display_name, search_key) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+    missingKeys: p("SELECT id, username, display_name FROM users WHERE search_key = ''"),
+    setKey: p('UPDATE users SET search_key = ? WHERE id = ?'),
     userByHandle: p('SELECT * FROM users WHERE username_lc = ?'),
     search: p(`SELECT username, display_name, bio FROM users
-      WHERE username_lc LIKE ?1 ESCAPE '\\' OR lower(display_name) LIKE ?1 ESCAPE '\\'
+      WHERE search_key LIKE ?1 ESCAPE '\\'
       ORDER BY (username_lc LIKE ?1 ESCAPE '\\') DESC, username_lc LIMIT ?2`),
-    setDisplayName: p('UPDATE users SET display_name = ? WHERE id = ?'),
+    setDisplayName: p('UPDATE users SET display_name = ?, search_key = ? WHERE id = ?'),
     setBio: p('UPDATE users SET bio = ? WHERE id = ?'),
     setPass: p('UPDATE users SET pass = ? WHERE id = ?'),
     addSession: p('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'),
@@ -122,11 +129,13 @@ CREATE TABLE IF NOT EXISTS states (
     userByLogin: async login => row(s.userByLogin.get(login, login)),
     userById: async id => row(s.userById.get(id)),
     taken: async (ulc, email) => !!s.taken.get(ulc, email),
-    addUser: async (u, ulc, email, pass, now, dn) => Number(s.addUser.run(u, ulc, email, pass, now, dn || '').lastInsertRowid),
+    addUser: async (u, ulc, email, pass, now, dn, key) => Number(s.addUser.run(u, ulc, email, pass, now, dn || '', key || '').lastInsertRowid),
+    missingKeys: async () => s.missingKeys.all(),
+    setKey: async (id, key) => { s.setKey.run(key, id); },
     userByHandle: async h => row(s.userByHandle.get(h)),
     handleTaken: async h => !!s.userByHandle.get(h),
     search: async (like, limit) => s.search.all(like, limit),
-    setDisplayName: async (dn, id) => { s.setDisplayName.run(dn, id); },
+    setDisplayName: async (dn, id, key) => { s.setDisplayName.run(dn, key, id); },
     setBio: async (bio, id) => { s.setBio.run(bio, id); },
     setPass: async (pass, id) => { s.setPass.run(pass, id); },
     addSession: async (...a) => { s.addSession.run(...a); },
