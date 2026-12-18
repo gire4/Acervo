@@ -80,7 +80,7 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 </style>
 </head>
 <body>
-<div id="app"><nav class="sb"><div class="logo">acervo<span>.</span></div><a href="#home" data-p="home">Descobrir</a><a href="#filmes" data-p="filmes">Filmes</a><a href="#u-me" data-p="u">Meu perfil</a><a href="#library" data-p="library">Biblioteca</a><a href="#stats" data-p="stats">Estatísticas</a><a href="#shop" data-p="shop">Loja</a><a href="#login" data-p="login" id="au">Entrar</a></nav>
+<div id="app"><nav class="sb"><div class="logo">acervo<span>.</span></div><a href="#home" data-p="home">Descobrir</a><a href="#u-me" data-p="u">Meu perfil</a><a href="#library" data-p="library">Biblioteca</a><a href="#stats" data-p="stats">Estatísticas</a><a href="#shop" data-p="shop">Loja</a><a href="#login" data-p="login" id="au">Entrar</a></nav>
 <main><div class="top"><input id="q" placeholder="Pesquisar obras e pessoas…" oninput="srch(this.value)" onblur="setTimeout(()=>$('#sr').style.display='none',200)"><div id="sr"></div></div><div id="v"></div></main></div>
 <div id="toast"></div><div id="md" onclick="if(event.target===this)this.classList.remove('on')"><div class="pn" id="mb"></div></div>
 <script>
@@ -129,7 +129,7 @@ const actRow=a=>`<div class="ar"><b>${U[a.u].n}</b> ${a.t} <a href="#i-${a.id}">
 function home(){const all=Object.keys(I).filter(i=>!dc||I[i].c===dc).sort((a,b)=>I[b].v-I[a].v),rec=Object.keys(I).filter(i=>!st.lib[i]).sort((a,b)=>I[b].v-I[a].v).slice(0,6);
 if(ld)return`<div class="grid">${'<div class="sk"></div>'.repeat(8)}</div>`;
 const fa=[...st.act,...ACT].filter(a=>a.u==='me'||st.fol.includes(a.u)).slice(0,8);
-return`<div class="hero"><div><h1>Tudo o que você curte, na mesma estante.</h1><p>Registre filmes, jogos, livros e animes, avalie, monte coleções e descubra quem tem o mesmo gosto que você.</p>${SES?'<a class="btn ac" href="#library">Abrir minha biblioteca</a>':'<a class="btn ac" href="#login">Entrar ou criar conta</a>'} <a class="btn" href="#u-me">${SES?'Ver meu perfil':'Ver perfil de exemplo'}</a></div><div class="col4">${['zelda','berserk','interstellar','frieren'].map(i=>cv(i)).join('')}</div></div>
+return`<div class="hero"><div><h1>Tudo o que você curte, na mesma estante.</h1><p>Registre filmes, jogos, livros e animes, avalie, monte coleções e descubra quem tem o mesmo gosto que você.</p>${SES?'<a class="btn ac" href="#library-minha">Abrir minha estante</a>':'<a class="btn ac" href="#login">Entrar ou criar conta</a>'} <a class="btn" href="#u-me">${SES?'Ver meu perfil':'Ver perfil de exemplo'}</a></div><div class="col4">${['zelda','berserk','interstellar','frieren'].map(i=>cv(i)).join('')}</div></div>
 ${sec('O que seus amigos estão fazendo',`<div class="pn">${fa.map(actRow).join('')||'<div class="em">Siga pessoas para ver a atividade delas aqui.</div>'}</div><div class="chips" style="margin-top:12px">${Object.keys(U).filter(u=>u!=='me').map(u=>`<a class="btn ${st.fol.includes(u)?'on':''}" href="#u-${u}">${st.fol.includes(u)?'':'+ '}${U[u].n}</a>`).join('')}</div>`,'<small>Pesquise pessoas na busca acima</small>')}
 ${sec('Em alta',`<div class="chips" style="margin-bottom:18px"><button class="btn ${dc?'':'on'}" onclick="dc='';render()">Tudo</button>${Object.keys(C).map(k=>`<button class="btn ${dc===k?'on':''}" onclick="dc='${k}';render()">${C[k]}</button>`).join('')}</div>${all.length?`<div class="grid">${all.slice(0,10).map(card).join('')}</div>`:'<div class="em">Nada em alta nesta categoria ainda.</div>'}`)}
 ${sec('Recomendados para você',`<div class="grid">${rec.map(card).join('')}</div>`,'<small>Com base nos seus favoritos</small>')}
@@ -284,7 +284,7 @@ function ct(id){if(tg(id)){sv();render();toast(ED?'Salve para confirmar':'Chavei
 function shc(){const q=st.pf.ch||[];return`<p class="mu" style="margin-bottom:12px">Pendurados: ${q.length} de 2 chaveiros. Com o photocard, o limite é de 3 penduricalhos. Ordem no perfil: photocard, chaveiro 1, chaveiro 2.</p><div class="shop">${CH.map(([id,n,p,g,c])=>{const o=st.own.includes(id),on=q.includes(id);return`<div class="pn si ${on?'on':''}"><div class="mini" style="background:${c};border-radius:14px;color:#fff;font-size:24px">${g}</div><b>${n}</b><small class="mu">${p?'Premium':'Grátis'}</small>${o?`<button class="btn ${on?'on':''}" onclick="ct('${id}')">${on?'Retirar':'Pendurar'}</button>`:`<button class="btn ac" onclick="buy('${id}')">Obter</button>`}</div>`}).join('')}</div>`}
 function au(){const e=$('#au');if(!e)return;e.innerHTML=SES?`<i class="ai" style="${st.pf.av?`background-image:url(${st.pf.av})`:''}">${st.pf.av?'':E(U.me.n[0].toUpperCase())}</i><span>${E(U.me.n)}</span>`:'<i class="ai out"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z"/></svg></i><span>Entrar</span>'}
 au();
-function render(){const[p,a]=(location.hash.slice(1)||'home').split('-'),_t=edTrack(p),V={home,u:()=>prof(a),i:()=>item(a),library:lib,collections:()=>{F.tab='col';F.col='';F.nc=1;return lib()},c:()=>col(a),stats:()=>stats()+goals(),feed:home,shop:shopP,edit:editP,submit:subP,login:loginP,welcome:welcP,m:()=>match(a),filmes:()=>typeof filmesP==='function'?filmesP():''},k={u:a==='me'?'u':'',c:'library',collections:'library',m:'u',edit:'u'}[p]||p;
+function render(){const[p,a]=(location.hash.slice(1)||'home').split('-'),_t=edTrack(p),V={home,u:()=>prof(a),i:()=>item(a),library:()=>bibP(a),collections:()=>{F.tab='col';F.col='';F.nc=1;return lib()},c:()=>col(a),stats:()=>stats()+goals(),feed:home,shop:shopP,edit:editP,submit:subP,login:loginP,welcome:welcP,m:()=>match(a),filmes:()=>{location.replace('#library-filme');return''}},k={u:a==='me'?'u':'',c:'library',collections:'library',m:'u',edit:'u'}[p]||p;
 document.querySelectorAll('.sb a').forEach(l=>l.classList.toggle('on',l.dataset.p===k));$('#v').innerHTML=(V[p]||home)()}
 onhashchange=()=>{const n=location.hash.slice(1)||'home';if(ED&&n.split('-')[0]!=='edit'&&dirty()){PEND=n;location.hash='edit';askLeave();return}scrollTo(0,0);render()};render();setTimeout(()=>{ld=0;render()},450);
 </script>
@@ -333,18 +333,26 @@ function wMapPt(p){const m=wMap(p),ex=p.extract||'',br=(ex.match(/\((?:bra|bra\/
 async function loadRel(y){if(REL[y])return;REL[y]='…';try{const l=(await wSearch(`incategory:"${y} films" hastemplate:"Infobox film"`,50,'last_edit_desc')).filter(m=>m.p).map(m=>(m.y=m.y||y,m)).sort((a,b)=>b.pv-a.pv).slice(0,12);REL[y]=l}catch(e){REL[y]=[]}refresh()}
 let LT=0;function liveSearch(){const q=FS.q.trim();clearTimeout(LT);if(q.length<2){FS.live=null;return}LT=setTimeout(async()=>{FS.lq=q;FS.live='…';refresh();try{const[pt,en]=await Promise.all([wSearch(`${q} hastemplate:"Info/Filme"`,20,'',1,'pt').catch(()=>[]),wSearch(`${q} hastemplate:"Infobox film"`,20,'',1).catch(()=>[])]),seen=new Set(),l=[];for(const m of [...pt.sort((a,b)=>b.pv-a.pv),...en.sort((a,b)=>b.pv-a.pv)]){const k=fold(m.ptT||m.t),k2=fold(m.t);if(seen.has(k)||seen.has(k2))continue;seen.add(k);seen.add(k2);l.push(m)}if(FS.lq===q)FS.live=l}catch(e){if(FS.lq===q)FS.live=[]}refresh()},450)}
 
+/* Biblioteca: abas por categoria. Só Filmes tem catálogo por enquanto. */
+const isF=()=>/^#(filmes|library(-filme)?)$/.test(location.hash);
+const BC=[['filme','Filmes'],['serie','Séries'],['anime','Animes'],['manga','Mangás'],['livro','Livros'],['jogo','Jogos'],['hq','Quadrinhos'],['musica','Música']];
+function bibP(a){const t=a==='minha'?'minha':BC.some(c=>c[0]===a)?a:'filme';
+ const tabs=`<div class="chips" style="margin:16px 0 6px">${BC.map(([k,n])=>`<a class="btn ${t===k?'on':''}" href="#library-${k}">${n}</a>`).join('')}<a class="btn ${t==='minha'?'on':''}" href="#library-minha" style="margin-left:auto">Minha estante</a></div>`;
+ if(t==='minha')return`<h1>Biblioteca</h1>${tabs}`+lib().replace('<h1>Minha biblioteca</h1>','');
+ const n=BC.find(c=>c[0]===t)[1];
+ return`<h1>Biblioteca</h1>${tabs}`+(t==='filme'?filmesP(1):`<div class="em" style="margin-top:18px">${n} ainda não têm catálogo. Em breve!</div>`)}
 /* página */
 const dBR=r=>r?r.slice(8,10)+'/'+r.slice(5,7)+'/'+r.slice(0,4):'',hoje=()=>new Date().toISOString().slice(0,10);
 const fcard=m=>{const id=mkMovie(m),l=st.lib[id];return`<div class="fc">${card(id)}${m.r&&m.r>hoje()?`<small class="mu" style="margin-top:-4px">Estreia ${dBR(m.r).slice(0,5)}</small>`:''}<button class="btn ${l?'on':''}" onclick="quick('${id}')">${l?'✓ '+S[l.s]:'+ Quero ver'}</button></div>`};
 const fsk=n=>`<div class="grid">${'<div class="sk" style="height:auto;aspect-ratio:2/3"></div>'.repeat(n)}</div>`;
-function filmesP(){loadFM();const Y=new Date().getFullYear();
+function filmesP(inner){loadFM();const Y=new Date().getFullYear();
  const G=['Ação','Aventura','Animação','Comédia','Drama','Terror','Suspense','Ficção científica','Fantasia','Romance','Crime','Super-herói','Documentário','Biografia','Musical','Guerra'];
  const ys=[];for(let y=Y+1;y>=2000;y--)ys.push(y);
  const bar=`<div class="fbar"><input id="fq" placeholder="Buscar filme ou ator… (ex.: Interestelar, Pixar, Tom Hanks)" value="${E(FS.q)}" oninput="FS.q=this.value;FS.n=36;liveSearch();fmRender()">
  <select onchange="FS.y=this.value;FS.n=36;fmRender()" aria-label="Ano"><option value="">Todos os anos</option><option value="2020s" ${FS.y==='2020s'?'selected':''}>Anos 2020</option><option value="2010s" ${FS.y==='2010s'?'selected':''}>Anos 2010</option><option value="2000s" ${FS.y==='2000s'?'selected':''}>Anos 2000</option>${ys.map(y=>`<option ${FS.y==String(y)?'selected':''}>${y}</option>`).join('')}</select>
  <select onchange="FS.o=this.value;fmRender()" aria-label="Ordenar"><option value="new" ${FS.o==='new'?'selected':''}>Mais novos</option><option value="old" ${FS.o==='old'?'selected':''}>Mais antigos</option><option value="az" ${FS.o==='az'?'selected':''}>A a Z</option></select></div>
  <div class="chips" style="margin-bottom:8px"><button class="btn ${FS.g?'':'on'}" onclick="FS.g='';FS.n=36;fmRender()">Todos os gêneros</button>${G.map(g=>`<button class="btn ${FS.g===g?'on':''}" onclick="FS.g=FS.g==='${g}'?'':'${g}';FS.n=36;fmRender()">${g}</button>`).join('')}</div>`;
- return`<h1>Filmes</h1><p class="mu" style="margin:8px 0 0;max-width:62ch">Busque, filtre e adicione filmes à sua biblioteca e às suas coleções. Abra um filme para avaliar, favoritar e marcar o status.</p>${bar}<div id="fres">${fmBody()}</div>
+ return`${inner?'':'<h1>Filmes</h1>'}<p class="mu" style="margin:8px 0 0;max-width:62ch">Busque, filtre e adicione filmes à sua estante e às suas coleções. Abra um filme para avaliar, favoritar e marcar o status.</p>${bar}<div id="fres">${fmBody()}</div>
  <p class="mu fnote">Filmes em cartaz, em breve e lançamentos recentes vêm do <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" style="color:var(--ac)">TMDB</a>. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Catálogo de 2000 a 2023 baseado em <a href="https://github.com/prust/wikipedia-movie-data" target="_blank" rel="noopener" style="color:var(--ac)">wikipedia-movie-data</a> (licença MIT). Busca de qualquer ano e sinopses extras vêm da Wikipédia.</p>`}
 function fmBody(){const Y=new Date().getFullYear(),q=FS.q.trim(),rel=y=>{const r=REL[y];return!r||r==='…'?fsk(6):r.length?`<div class="grid">${r.map(fcard).join('')}</div>`:'<div class="em">Não foi possível carregar agora.</div>'};
  let h='';
@@ -360,7 +368,7 @@ function fmBody(){const Y=new Date().getFullYear(),q=FS.q.trim(),rel=y=>{const r
  h+=sec(q.length>=2?'No catálogo':'Catálogo',L.length?`<div class="grid">${L.slice(0,FS.n).map(fcard).join('')}</div>${L.length>FS.n?`<p style="margin-top:18px;text-align:center"><button class="btn" onclick="FS.n+=36;fmRender()">Carregar mais (${L.length-FS.n} restantes)</button></p>`:''}`:'<div class="em">Nenhum filme com esses filtros.</div>',`<small>${L.length.toLocaleString('pt-BR')} filmes</small>`);
  return h}
 function fmRender(){const e=$('#fres');if(e){e.innerHTML=fmBody();document.querySelectorAll('.fbar+.chips .btn').forEach(b=>b.classList.toggle('on',FS.g?b.textContent===FS.g:b.textContent==='Todos os gêneros'))}}
-function refresh(){if(location.hash==='#filmes'&&$('#fres'))return fmRender();const q=$('#q');if(q&&q.value.trim()&&document.activeElement===q)srch(q.value)}
+function refresh(){if(isF()&&$('#fres'))return fmRender();const q=$('#q');if(q&&q.value.trim()&&document.activeElement===q)srch(q.value)}
 
 /* sinopse em português na página do filme */
 async function ptInfo(id){const x=I[id];if(!x||!x.ext||!x.h||x.ptd)return;x.ptd=1;
@@ -375,9 +383,9 @@ const _item=item;item=function(id){const x=I[id];if(x&&x.ext)setTimeout(()=>ptIn
 const _srch=srch;
 srch=function(q){_srch(q);const r=$('#sr'),t=q.trim();if(!t)return;if(!FM){loadFM();return}const f=fold(t);
  const ms=FM.filter(m=>fold(m.t).includes(f)).slice(0,4);
- const html=ms.map(m=>{const id=mkMovie(m),x=I[id];return`<a href="#i-${id}" onclick="$('#q').value=''"><i style="--a:${x.a};--b:${x.z};${x.p?`background:url('${E(x.p)}') center/cover`:''}"></i><div>${E(x.t)}<br><small>Filme ${x.y}</small></div></a>`}).join('')+`<a href="#filmes" onclick="FS.q=$('#q').value;FS.n=36;liveSearch();$('#q').value=''"><div>Ver todos os filmes com “${E(t)}” <span style="color:var(--ac)">em Filmes</span></div></a>`;
+ const html=ms.map(m=>{const id=mkMovie(m),x=I[id];return`<a href="#i-${id}" onclick="$('#q').value=''"><i style="--a:${x.a};--b:${x.z};${x.p?`background:url('${E(x.p)}') center/cover`:''}"></i><div>${E(x.t)}<br><small>Filme ${x.y}</small></div></a>`}).join('')+`<a href="#library-filme" onclick="FS.q=$('#q').value;FS.n=36;liveSearch();$('#q').value=''"><div>Ver todos os filmes com “${E(t)}” <span style="color:var(--ac)">em Filmes</span></div></a>`;
  r.insertAdjacentHTML('afterbegin',html);if(ms.length){const z=r.lastElementChild&&r.lastElementChild.querySelector('div');if(z&&/Nenhum resultado/.test(z.textContent))z.innerHTML='Não achou o conteúdo? <span style="color:var(--ac)">Enviar conteúdo para análise</span>'}r.style.display='block'};
-if(location.hash==='#filmes')render();
+if(isF())render();
 </script>
 </body>
 </html>
