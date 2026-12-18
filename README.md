@@ -1,4 +1,4 @@
-# Acervo
+# Faves
 
 Biblioteca pessoal e rede social de cultura e entretenimento: filmes, séries, animes, mangás, livros, jogos, quadrinhos e música.
 
