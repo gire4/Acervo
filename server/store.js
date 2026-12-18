@@ -12,7 +12,7 @@ export async function openStore({ databaseUrl, dbPath }) {
 
 async function openPostgres(url) {
   const { default: pg } = await import('pg');
-  const pool = new pg.Pool({ connectionString: url, max: 5, idleTimeoutMillis: 30000 });
+  const pool = new pg.Pool({ connectionString: url, max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 20000 });
   pool.on('error', e => console.error('Postgres:', e.message));
   await pool.query(`
 CREATE TABLE IF NOT EXISTS users (
