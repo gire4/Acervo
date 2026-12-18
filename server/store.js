@@ -1,0 +1,123 @@
+// Banco de dados do Faves.
+// Com DATABASE_URL (ex.: Neon), usa Postgres. Sem ela, usa um arquivo SQLite local.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const num = v => (v == null ? v : Number(v));
+const row = r => r && { ...r, id: num(r.id), user_id: num(r.user_id), created_at: num(r.created_at), expires_at: num(r.expires_at), updated_at: num(r.updated_at) };
+
+export async function openStore({ databaseUrl, dbPath }) {
+  return databaseUrl ? openPostgres(databaseUrl) : openSqlite(dbPath);
+}
+
+async function openPostgres(url) {
+  const { default: pg } = await import('pg');
+  const pool = new pg.Pool({ connectionString: url, max: 5, idleTimeoutMillis: 30000 });
+  pool.on('error', e => console.error('Postgres:', e.message));
+  await pool.query(`
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  username TEXT NOT NULL,
+  username_lc TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL UNIQUE,
+  pass TEXT NOT NULL,
+  bio TEXT NOT NULL DEFAULT '',
+  created_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at BIGINT NOT NULL,
+  expires_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS states (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  data TEXT NOT NULL,
+  updated_at BIGINT NOT NULL
+);`);
+  const one = async (sql, args) => row((await pool.query(sql, args)).rows[0]);
+  const run = (sql, args) => pool.query(sql, args);
+  return {
+    kind: 'postgres',
+    userByLogin: login => one('SELECT * FROM users WHERE username_lc = $1 OR email = $1', [login]),
+    userById: id => one('SELECT * FROM users WHERE id = $1', [id]),
+    taken: async (ulc, email) => !!(await one('SELECT 1 AS x FROM users WHERE username_lc = $1 OR email = $2', [ulc, email])),
+    addUser: async (u, ulc, email, pass, now) => (await one('INSERT INTO users (username, username_lc, email, pass, created_at) VALUES ($1,$2,$3,$4,$5) RETURNING id', [u, ulc, email, pass, now])).id,
+    setBio: (bio, id) => run('UPDATE users SET bio = $1 WHERE id = $2', [bio, id]),
+    setPass: (pass, id) => run('UPDATE users SET pass = $1 WHERE id = $2', [pass, id]),
+    addSession: (h, uid, now, exp) => run('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES ($1,$2,$3,$4)', [h, uid, now, exp]),
+    session: h => one('SELECT * FROM sessions WHERE token_hash = $1', [h]),
+    delSession: h => run('DELETE FROM sessions WHERE token_hash = $1', [h]),
+    delOtherSessions: (uid, h) => run('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2', [uid, h]),
+    delExpired: now => run('DELETE FROM sessions WHERE expires_at < $1', [now]),
+    getState: uid => one('SELECT data, updated_at FROM states WHERE user_id = $1', [uid]),
+    putState: (uid, data, now) => run(`INSERT INTO states (user_id, data, updated_at) VALUES ($1,$2,$3)
+      ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`, [uid, data, now]),
+    close: () => pool.end(),
+  };
+}
+
+async function openSqlite(dbPath) {
+  const { DatabaseSync } = await import('node:sqlite');
+  if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const db = new DatabaseSync(dbPath);
+  db.exec(`
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY,
+  username TEXT NOT NULL,
+  username_lc TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL UNIQUE,
+  pass TEXT NOT NULL,
+  bio TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS states (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  data TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);`);
+  const p = sql => db.prepare(sql);
+  const s = {
+    userByLogin: p('SELECT * FROM users WHERE username_lc = ? OR email = ?'),
+    userById: p('SELECT * FROM users WHERE id = ?'),
+    taken: p('SELECT 1 FROM users WHERE username_lc = ? OR email = ?'),
+    addUser: p('INSERT INTO users (username, username_lc, email, pass, created_at) VALUES (?, ?, ?, ?, ?)'),
+    setBio: p('UPDATE users SET bio = ? WHERE id = ?'),
+    setPass: p('UPDATE users SET pass = ? WHERE id = ?'),
+    addSession: p('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'),
+    session: p('SELECT * FROM sessions WHERE token_hash = ?'),
+    delSession: p('DELETE FROM sessions WHERE token_hash = ?'),
+    delOtherSessions: p('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?'),
+    delExpired: p('DELETE FROM sessions WHERE expires_at < ?'),
+    getState: p('SELECT data, updated_at FROM states WHERE user_id = ?'),
+    putState: p(`INSERT INTO states (user_id, data, updated_at) VALUES (?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
+  };
+  return {
+    kind: 'sqlite',
+    userByLogin: async login => row(s.userByLogin.get(login, login)),
+    userById: async id => row(s.userById.get(id)),
+    taken: async (ulc, email) => !!s.taken.get(ulc, email),
+    addUser: async (...a) => Number(s.addUser.run(...a).lastInsertRowid),
+    setBio: async (bio, id) => { s.setBio.run(bio, id); },
+    setPass: async (pass, id) => { s.setPass.run(pass, id); },
+    addSession: async (...a) => { s.addSession.run(...a); },
+    session: async h => row(s.session.get(h)),
+    delSession: async h => { s.delSession.run(h); },
+    delOtherSessions: async (uid, h) => { s.delOtherSessions.run(uid, h); },
+    delExpired: async now => { s.delExpired.run(now); },
+    getState: async uid => row(s.getState.get(uid)),
+    putState: async (...a) => { s.putState.run(...a); },
+    close: async () => db.close(),
+  };
+}

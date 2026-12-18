@@ -28,7 +28,7 @@ Para funcionar, a dona do repositório precisa fazer uma vez:
 O site lê o `tmdb.json` direto do GitHub, então a lista nova aparece logo depois de cada rodada.
 
 ## Contas e servidor
-A pasta `server/` tem o servidor de contas. Ele não usa nenhuma biblioteca externa: só o Node.js 22.5 ou mais novo, com o SQLite que já vem nele.
+A pasta `server/` tem o servidor de contas, em Node.js 22.5 ou mais novo. Ele guarda os dados num banco Postgres (no ar, usamos o Neon) ou, no computador, num arquivo SQLite.
 
 O que ele faz:
 - Cadastro e login com usuário ou e-mail. A senha é guardada com hash scrypt e sal próprio, nunca em texto.
@@ -41,24 +41,21 @@ O que ele faz:
 ### Rodar no computador
 ```
 cd server
+npm install
 npm start
 ```
-Depois abra http://localhost:3000. O banco fica em `server/data/faves.db`, que não vai para o Git.
+Depois abra http://localhost:3000. Sem `DATABASE_URL`, o banco fica em `server/data/faves.db`, que não vai para o Git.
 
-Testes: `cd server && npm test`.
+Testes: `cd server && npm test`. Para testar também com Postgres, passe um banco vazio em `TEST_DATABASE_URL`.
 
-### Colocar no ar
-O GitHub Pages só serve arquivos, então o servidor precisa de outra hospedagem com disco que não se apague (para o banco). Opções: Render (com disco), Railway (com volume) ou Fly.io (com volume). O `Dockerfile` da raiz já está pronto: monte o volume em `/data`.
+### No ar (grátis): Render + Neon
+- **Neon** (neon.tech) guarda o banco. No painel do projeto, o botão **Connect** mostra o endereço do banco (começa com `postgresql://`). Esse endereço tem a senha do banco: não coloque no código nem mostre para ninguém.
+- **Render** (render.com) roda o servidor, usando o `render.yaml` deste repositório: **New > Blueprint**, escolha este repositório e cole o endereço do Neon em `DATABASE_URL`.
+- No `index.html`, `<meta name="faves-api" content="...">` aponta para o endereço do Render, para o login funcionar no GitHub Pages. O servidor aceita chamadas de `https://gire4.github.io` (variável `ALLOWED_ORIGINS`).
 
-Variáveis de ambiente:
-- `PORT`: porta (padrão 3000).
-- `DB_PATH`: caminho do banco (no Docker, `/data/faves.db`).
-- `TRUST_PROXY=1`: quando roda atrás do proxy da hospedagem (já vem no Docker).
-- `ALLOWED_ORIGINS`: só se o site continuar no GitHub Pages, por exemplo `https://SEU-USUARIO.github.io`.
+No plano grátis o Render "dorme" após uns 15 minutos sem uso. A primeira visita depois disso pode levar até 1 minuto, e o site avisa isso na tela de login.
 
-Há dois jeitos de usar:
-1. **Tudo no servidor (mais simples):** abra o endereço do servidor e pronto, o site vem junto.
-2. **Site no GitHub Pages e contas no servidor:** no `index.html`, preencha `<meta name="faves-api" content="https://endereço-do-servidor">` e defina `ALLOWED_ORIGINS` no servidor com o endereço do GitHub Pages.
+Outras variáveis: `PORT` (porta, padrão 3000), `DB_PATH` (arquivo SQLite quando não há `DATABASE_URL`) e `TRUST_PROXY=1` (atrás do proxy da hospedagem). O `Dockerfile` da raiz serve para outras hospedagens.
 
 Contas criadas na versão antiga (que ficavam só no navegador) não passam para o servidor: é preciso criar a conta de novo.
 

@@ -1,0 +1,19 @@
+# Configuração do Render (Blueprint) para o servidor de contas do Faves.
+# O banco fica no Neon: cole o endereço dele em DATABASE_URL quando o Render pedir.
+services:
+  - type: web
+    name: faves
+    runtime: node
+    plan: free
+    buildCommand: cd server && npm ci --omit=dev
+    startCommand: cd server && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: https://gire4.github.io
