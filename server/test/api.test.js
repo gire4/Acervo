@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 process.env.DB_PATH = ':memory:';
 if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.ALLOWED_ORIGINS = 'https://exemplo.github.io';
-const { server, db } = await import('../server.js');
+const { server, ready, getDb } = await import('../server.js');
+await ready;
 
 let base;
 before(() => new Promise(r => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
-after(async () => { await new Promise(r => server.close(r)); await db.close(); });
+after(async () => { await new Promise(r => server.close(r)); await getDb().close(); });
 
 const call = async (method, path, body, token) => {
   const res = await fetch(base + path, {

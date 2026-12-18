@@ -30,7 +30,26 @@ const MAX_BODY = 8 * 1024 * 1024; // a estante pode ter fotos em base64
 const scrypt = promisify(crypto.scrypt);
 
 // ---------- banco ----------
-const db = await openStore({ databaseUrl: process.env.DATABASE_URL, dbPath: DB_PATH });
+// O servidor liga mesmo se o banco falhar, e tenta de novo a cada 10 s.
+// Assim /api/health mostra o erro em vez de o serviço cair.
+let db = null, dbError = null;
+const hideUrls = t => String(t).replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[endereço oculto]');
+export const ready = (async () => {
+  for (;;) {
+    try {
+      db = await openStore({ databaseUrl: process.env.DATABASE_URL, dbPath: DB_PATH });
+      dbError = null;
+      console.log(`Banco conectado (${db.kind})`);
+      return;
+    } catch (e) {
+      dbError = hideUrls(`${e.code ? e.code + ': ' : ''}${e.message}`);
+      console.error('Falha ao conectar no banco:', dbError);
+      await new Promise(r => setTimeout(r, 10000).unref());
+    }
+  }
+})();
+export const getDb = () => db;
+process.on('unhandledRejection', e => console.error('Erro não tratado:', hideUrls(e && e.message || e)));
 
 // ---------- senhas e sessões ----------
 async function hashPassword(pw) {
@@ -63,7 +82,7 @@ async function auth(req) {
   const user = await db.userById(s.user_id);
   return user ? { user, tokenHash: s.token_hash } : null;
 }
-setInterval(() => db.delExpired(Date.now()).catch(e => console.error(e)), 36e5).unref();
+setInterval(() => db && db.delExpired(Date.now()).catch(e => console.error(hideUrls(e.message))), 36e5).unref();
 
 // ---------- limite de tentativas ----------
 const hits = new Map();
@@ -228,7 +247,6 @@ function serveStatic(req, res, pathname) {
 }
 
 // ---------- servidor ----------
-export { db };
 export const server = http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://x');
   if (!pathname.startsWith('/api/')) {
@@ -237,7 +255,8 @@ export const server = http.createServer(async (req, res) => {
   }
   cors(req, res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-  if (pathname === '/api/health') return send(res, 200, { ok: true });
+  if (pathname === '/api/health') return send(res, 200, { ok: !!db, banco: db ? db.kind : 'sem conexão', erro: dbError, temDatabaseUrl: !!process.env.DATABASE_URL, node: process.version });
+  if (!db) return send(res, 503, { error: 'O servidor está sem conexão com o banco de dados. Tente de novo em instantes.' });
   const key = `${req.method} ${pathname}`;
   const fn = routes[key];
   if (!fn) return send(res, 404, { error: 'Rota não encontrada.' });
@@ -248,11 +267,11 @@ export const server = http.createServer(async (req, res) => {
     send(res, status, body);
   } catch (e) {
     if (e instanceof HttpError) return send(res, e.status, { error: e.message });
-    console.error(e);
+    console.error(hideUrls(e && e.stack || e));
     send(res, 500, { error: 'Erro no servidor.' });
   }
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  server.listen(PORT, () => console.log(`Faves rodando em http://localhost:${PORT} (banco: ${db.kind})`));
+  server.listen(PORT, () => console.log(`Faves rodando em http://localhost:${PORT}`));
 }
