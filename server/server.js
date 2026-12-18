@@ -99,7 +99,30 @@ setInterval(() => { const now = Date.now(); for (const [k, h] of hits) if (h.res
 // ---------- validação ----------
 const USER_RE = /^[a-z0-9._]{3,20}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const publicUser = u => ({ username: u.username, email: u.email, bio: u.bio });
+const publicUser = u => ({ username: u.username, displayName: u.display_name || u.username, email: u.email, bio: u.bio });
+// nome de exibição: 1 a 40 caracteres, sem símbolos que poderiam virar código na página
+const BAD_NAME = /[<>"'`&\\\u0000-\u001f\u007f]/;
+function checkName(v) {
+  const n = str(v).normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (!n) throw new HttpError(400, 'Digite um nome de exibição.');
+  if (n.length > 40) throw new HttpError(400, 'O nome de exibição pode ter até 40 caracteres.');
+  if (BAD_NAME.test(n)) throw new HttpError(400, 'O nome de exibição não pode ter < > " \' ` & ou \\.');
+  return n;
+}
+const cleanHandle = v => str(v).trim().replace(/^@/, '').toLowerCase();
+const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+// parte pública da estante: nada de e-mail, moedas, coleções privadas ou envios
+function publicProfile(u, data) {
+  const d = obj(data) || {};
+  const lib = obj(d.lib) || {};
+  const cols = (Array.isArray(d.cols) ? d.cols : []).filter(c => obj(c) && c.o === 'me' && c.p === 'pub').slice(0, 100)
+    .map(c => ({ id: str(c.id).slice(0, 40), n: str(c.n).slice(0, 80), d: str(c.d).slice(0, 300), it: (Array.isArray(c.it) ? c.it : []).map(String).slice(0, 500) }));
+  const ids = new Set([...Object.keys(lib), ...cols.flatMap(c => c.it)]);
+  const cat = (Array.isArray(d.cat) ? d.cat : []).filter(x => obj(x) && ids.has(x.id)).slice(0, 2000)
+    .map(x => ({ id: x.id, t: x.t, y: x.y, p: x.p, h: x.h, b: x.b, g: x.g, d: x.d }));
+  return { username: u.username, displayName: u.display_name || u.username, bio: u.bio,
+    lib, cols, cat, pf: obj(d.pf) || {}, following: Array.isArray(d.fol) ? d.fol.length : 0 };
+}
 
 // ---------- HTTP ----------
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -150,19 +173,20 @@ const routes = {
   'POST /api/signup': async (req) => {
     if (limited('signup:' + ip(req), 10, 36e5)) throw new HttpError(429, 'Muitas contas criadas daqui. Tente mais tarde.');
     const b = await readJson(req);
-    const username = str(b.username).trim(), email = str(b.email).trim().toLowerCase(), password = str(b.password);
+    const username = cleanHandle(b.username), email = str(b.email).trim().toLowerCase(), password = str(b.password);
     if (!USER_RE.test(username)) throw new HttpError(400, 'Usuário: 3 a 20 caracteres, só letras, números, ponto e underline.');
     if (!EMAIL_RE.test(email) || email.length > 254) throw new HttpError(400, 'Digite um e-mail válido.');
     if (password.length < 8) throw new HttpError(400, 'A senha precisa ter pelo menos 8 caracteres.');
     if (password.length > 200) throw new HttpError(400, 'Senha longa demais.');
+    const displayName = b.displayName === undefined ? username : checkName(b.displayName);
     const pass = await hashPassword(password);
     let id;
     try {
-      if (await db.taken(username.toLowerCase(), email)) throw new HttpError(409, 'Usuário ou e-mail já cadastrado.');
-      id = await db.addUser(username, username.toLowerCase(), email, pass, Date.now());
+      if (await db.taken(username.toLowerCase(), email)) throw new HttpError(409, (await db.handleTaken(username)) ? 'Esse @ já está em uso. Escolha outro.' : 'Esse e-mail já está cadastrado.');
+      id = await db.addUser(username, username, email, pass, Date.now(), displayName);
     } catch (e) {
       if (e instanceof HttpError) throw e;
-      if (/UNIQUE|duplicate key/i.test(e.message)) throw new HttpError(409, 'Usuário ou e-mail já cadastrado.');
+      if (/UNIQUE|duplicate key/i.test(e.message)) throw new HttpError(409, 'Esse @ ou e-mail já está em uso.');
       throw e;
     }
     let state = null;
@@ -176,7 +200,7 @@ const routes = {
 
   'POST /api/login': async (req) => {
     const b = await readJson(req);
-    const login = str(b.login).trim().toLowerCase(), password = str(b.password);
+    const login = cleanHandle(b.login), password = str(b.password);
     if (!login || !password) throw new HttpError(400, 'Preencha usuário e senha.');
     const ipKey = 'login-ip:' + ip(req), accKey = 'login-acc:' + login;
     if (limited(ipKey, 30, 9e5) || limited(accKey, 8, 9e5)) throw new HttpError(429, 'Muitas tentativas. Aguarde alguns minutos.');
@@ -202,6 +226,7 @@ const routes = {
   'PUT /api/me': async (req, a) => {
     const b = await readJson(req);
     if (typeof b.bio === 'string') await db.setBio(b.bio.slice(0, 160), a.user.id);
+    if (b.displayName !== undefined) await db.setDisplayName(checkName(b.displayName), a.user.id);
     return [200, { user: publicUser(await db.userById(a.user.id)) }];
   },
 
@@ -211,6 +236,31 @@ const routes = {
     const now = Date.now();
     await db.putState(a.user.id, JSON.stringify(b.data), now);
     return [200, { updatedAt: now }];
+  },
+
+  // o @ está livre?
+  'GET /api/handle': async (req, a, url) => {
+    if (limited('handle:' + ip(req), 120, 6e4)) throw new HttpError(429, 'Muitas consultas. Aguarde um pouco.');
+    const h = cleanHandle(url.searchParams.get('u'));
+    if (!USER_RE.test(h)) return [200, { handle: h, valid: false, available: false }];
+    return [200, { handle: h, valid: true, available: !(await db.handleTaken(h)) }];
+  },
+
+  'GET /api/search': async (req, a, url) => {
+    if (limited('search:' + ip(req), 120, 6e4)) throw new HttpError(429, 'Muitas buscas. Aguarde um pouco.');
+    const q = str(url.searchParams.get('q')).trim().replace(/^@/, '').toLowerCase().slice(0, 40);
+    if (q.length < 2) return [200, { users: [] }];
+    const like = '%' + q.replace(/[\\%_]/g, m => '\\' + m) + '%';
+    const rows = await db.search(like, 8);
+    return [200, { users: rows.map(r => ({ username: r.username, displayName: r.display_name || r.username, bio: str(r.bio).slice(0, 80) })) }];
+  },
+
+  'GET /api/profile': async (req, a, url) => {
+    if (limited('profile:' + ip(req), 120, 6e4)) throw new HttpError(429, 'Muitas consultas. Aguarde um pouco.');
+    const u = await db.userByHandle(cleanHandle(url.searchParams.get('u')));
+    if (!u) throw new HttpError(404, 'Perfil não encontrado.');
+    const s = await db.getState(u.id);
+    return [200, { profile: publicProfile(u, s ? JSON.parse(s.data) : null) }];
   },
 
   'PUT /api/password': async (req, a) => {
@@ -225,7 +275,7 @@ const routes = {
     return [204];
   },
 };
-const PUBLIC = new Set(['POST /api/signup', 'POST /api/login', 'POST /api/logout']);
+const PUBLIC = new Set(['POST /api/signup', 'POST /api/login', 'POST /api/logout', 'GET /api/handle', 'GET /api/search', 'GET /api/profile']);
 
 // ---------- arquivos do site ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp' };
@@ -248,7 +298,7 @@ function serveStatic(req, res, pathname) {
 
 // ---------- servidor ----------
 export const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://x');
+  const url = new URL(req.url, 'http://x'), { pathname } = url;
   if (!pathname.startsWith('/api/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Método não permitido.' });
     return serveStatic(req, res, pathname);
@@ -263,7 +313,7 @@ export const server = http.createServer(async (req, res) => {
   try {
     let a = null;
     if (!PUBLIC.has(key)) { a = await auth(req); if (!a) throw new HttpError(401, 'Sessão expirada. Entre de novo.'); }
-    const [status, body] = await fn(req, a);
+    const [status, body] = await fn(req, a, url);
     send(res, status, body);
   } catch (e) {
     if (e instanceof HttpError) return send(res, e.status, { error: e.message });

@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS states (
   user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   data TEXT NOT NULL,
   updated_at BIGINT NOT NULL
-);`);
+);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT '';`);
   const one = async (sql, args) => row((await pool.query(sql, args)).rows[0]);
   const run = (sql, args) => pool.query(sql, args);
   return {
@@ -43,7 +44,13 @@ CREATE TABLE IF NOT EXISTS states (
     userByLogin: login => one('SELECT * FROM users WHERE username_lc = $1 OR email = $1', [login]),
     userById: id => one('SELECT * FROM users WHERE id = $1', [id]),
     taken: async (ulc, email) => !!(await one('SELECT 1 AS x FROM users WHERE username_lc = $1 OR email = $2', [ulc, email])),
-    addUser: async (u, ulc, email, pass, now) => (await one('INSERT INTO users (username, username_lc, email, pass, created_at) VALUES ($1,$2,$3,$4,$5) RETURNING id', [u, ulc, email, pass, now])).id,
+    addUser: async (u, ulc, email, pass, now, dn) => (await one('INSERT INTO users (username, username_lc, email, pass, created_at, display_name) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [u, ulc, email, pass, now, dn || ''])).id,
+    userByHandle: h => one('SELECT * FROM users WHERE username_lc = $1', [h]),
+    handleTaken: async h => !!(await one('SELECT 1 AS x FROM users WHERE username_lc = $1', [h])),
+    search: async (like, limit) => (await pool.query(`SELECT username, display_name, bio FROM users
+      WHERE username_lc LIKE $1 ESCAPE '\\' OR lower(display_name) LIKE $1 ESCAPE '\\'
+      ORDER BY (username_lc LIKE $1 ESCAPE '\\') DESC, username_lc LIMIT $2`, [like, limit])).rows,
+    setDisplayName: (dn, id) => run('UPDATE users SET display_name = $1 WHERE id = $2', [dn, id]),
     setBio: (bio, id) => run('UPDATE users SET bio = $1 WHERE id = $2', [bio, id]),
     setPass: (pass, id) => run('UPDATE users SET pass = $1 WHERE id = $2', [pass, id]),
     addSession: (h, uid, now, exp) => run('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES ($1,$2,$3,$4)', [h, uid, now, exp]),
@@ -86,12 +93,19 @@ CREATE TABLE IF NOT EXISTS states (
   data TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );`);
+  if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'display_name'))
+    db.exec("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
   const p = sql => db.prepare(sql);
   const s = {
     userByLogin: p('SELECT * FROM users WHERE username_lc = ? OR email = ?'),
     userById: p('SELECT * FROM users WHERE id = ?'),
     taken: p('SELECT 1 FROM users WHERE username_lc = ? OR email = ?'),
-    addUser: p('INSERT INTO users (username, username_lc, email, pass, created_at) VALUES (?, ?, ?, ?, ?)'),
+    addUser: p('INSERT INTO users (username, username_lc, email, pass, created_at, display_name) VALUES (?, ?, ?, ?, ?, ?)'),
+    userByHandle: p('SELECT * FROM users WHERE username_lc = ?'),
+    search: p(`SELECT username, display_name, bio FROM users
+      WHERE username_lc LIKE ?1 ESCAPE '\\' OR lower(display_name) LIKE ?1 ESCAPE '\\'
+      ORDER BY (username_lc LIKE ?1 ESCAPE '\\') DESC, username_lc LIMIT ?2`),
+    setDisplayName: p('UPDATE users SET display_name = ? WHERE id = ?'),
     setBio: p('UPDATE users SET bio = ? WHERE id = ?'),
     setPass: p('UPDATE users SET pass = ? WHERE id = ?'),
     addSession: p('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'),
@@ -108,7 +122,11 @@ CREATE TABLE IF NOT EXISTS states (
     userByLogin: async login => row(s.userByLogin.get(login, login)),
     userById: async id => row(s.userById.get(id)),
     taken: async (ulc, email) => !!s.taken.get(ulc, email),
-    addUser: async (...a) => Number(s.addUser.run(...a).lastInsertRowid),
+    addUser: async (u, ulc, email, pass, now, dn) => Number(s.addUser.run(u, ulc, email, pass, now, dn || '').lastInsertRowid),
+    userByHandle: async h => row(s.userByHandle.get(h)),
+    handleTaken: async h => !!s.userByHandle.get(h),
+    search: async (like, limit) => s.search.all(like, limit),
+    setDisplayName: async (dn, id) => { s.setDisplayName.run(dn, id); },
     setBio: async (bio, id) => { s.setBio.run(bio, id); },
     setPass: async (pass, id) => { s.setPass.run(pass, id); },
     addSession: async (...a) => { s.addSession.run(...a); },
