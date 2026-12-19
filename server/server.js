@@ -379,7 +379,88 @@ const routes = {
     return [204];
   },
 };
-const PUBLIC = new Set(['POST /api/signup', 'POST /api/login', 'POST /api/google', 'GET /api/config', 'POST /api/logout', 'GET /api/handle', 'GET /api/search', 'GET /api/profile']);
+
+// ---------- atividade de todos os perfis (aba "Atividade" do site) ----------
+// Monta a lista a partir das estantes salvas: resenhas, registros (visto/concluído) e favoritos.
+// Curtidas vêm do campo lk de cada estante, com chaves "@usuario:chave-da-resenha".
+const FEED_USERS = 400, FEED_MAX = 300, FEED_TTL = 30000;
+const AVATAR_RE = /^data:image\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/;
+const GIF_RE = /^https:\/\/(media\d?\.giphy\.com|i\.giphy\.com|media\.tenor\.com|c\.tenor\.com)\/[^\s'"()<>\\]+$/;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const LOG_VERBS = new Set(['assistiu', 'concluiu']);
+let feedCache = null;
+const avTag = av => crypto.createHash('sha1').update(av).digest('base64url').slice(0, 10);
+export function buildFeed(rows) {
+  const ev = [], users = {}, cat = {}, likes = {};
+  for (const row of rows) {
+    let d; try { d = obj(JSON.parse(row.data)); } catch { d = null; }
+    if (!d) continue;
+    const h = String(row.username).toLowerCase();
+    const lk = obj(d.lk) || {};
+    for (const k of Object.keys(lk)) { const m = /^@([a-z0-9._]{3,20}):(.{1,80})$/.exec(k); if (m && m[1] !== h) likes[k] = (likes[k] || 0) + 1; }
+    const lib = obj(d.lib) || {}, rev = obj(d.rev) || {}, mine = [];
+    const cats = new Map((Array.isArray(d.cat) ? d.cat : []).filter(x => obj(x) && typeof x.id === 'string').map(x => [x.id, x]));
+    const okId = id => typeof id === 'string' && id.length <= 80;
+    const revDays = new Set();
+    for (const [id, list] of Object.entries(rev)) {
+      if (!okId(id) || !Array.isArray(list)) continue;
+      for (const r of list) {
+        if (!obj(r) || r.u !== 'me' || !str(r.t).trim()) continue;
+        const k = str(r.k).slice(0, 80), m = /^me(\d{12,14})$/.exec(k);
+        const ts = m ? Number(m[1]) : DAY_RE.test(str(r.d)) ? Date.parse(r.d + 'T12:00:00Z') : 0;
+        if (!ts) continue;
+        if (DAY_RE.test(str(r.d))) revDays.add(id + '|' + r.d);
+        mine.push({ t: 'review', id, ts, r: Math.max(0, Math.min(5, r.r | 0)), x: str(r.t).slice(0, 1500), k, d: DAY_RE.test(str(r.d)) ? r.d : '', e: r.e ? 1 : 0 });
+      }
+    }
+    const logged = new Set();
+    for (const a of (Array.isArray(d.act) ? d.act : []).slice(0, 400)) {
+      if (!obj(a) || a.u !== 'me' || !okId(a.id) || typeof a.ts !== 'number' || a.x) continue;
+      const t = LOG_VERBS.has(a.t) ? 'log' : a.t === 'favoritou' ? 'fav' : null;
+      if (!t) continue;
+      if (t === 'log') logged.add(a.id);
+      const l = obj(lib[a.id]) || {};
+      mine.push({ t, id: a.id, ts: a.ts, r: t === 'log' ? Math.max(0, Math.min(5, (a.r || l.r) | 0)) : 0, d: t === 'log' && DAY_RE.test(str(l.d)) ? l.d : '' });
+    }
+    for (const [id, l] of Object.entries(lib)) {
+      if (!okId(id) || !obj(l) || l.s !== 'done' || !DAY_RE.test(str(l.d)) || logged.has(id) || revDays.has(id + '|' + l.d)) continue;
+      mine.push({ t: 'log', id, ts: Date.parse(l.d + 'T12:00:00Z'), r: Math.max(0, Math.min(5, l.r | 0)), d: l.d });
+    }
+    if (!mine.length) continue;
+    mine.sort((a, b) => b.ts - a.ts);
+    for (const e of mine.slice(0, 60)) {
+      e.u = h; ev.push(e);
+      const c = cats.get(e.id);
+      if (c && !cat[e.id]) cat[e.id] = { id: c.id, t: c.t, y: c.y, p: c.p, h: c.h, b: c.b, g: c.g };
+    }
+    const pf = obj(d.pf) || {}, av = str(pf.av);
+    users[h] = { n: row.display_name || row.username, h: row.username, av: AVATAR_RE.test(av) ? avTag(av) : GIF_RE.test(av) ? av : '' };
+  }
+  ev.sort((a, b) => b.ts - a.ts);
+  const out = ev.slice(0, FEED_MAX);
+  for (const e of out) if (e.t === 'review') e.n = likes['@' + e.u + ':' + e.k] || 0;
+  const used = new Set(out.map(e => e.u)), ids = new Set(out.map(e => e.id));
+  return { events: out, users: Object.fromEntries(Object.entries(users).filter(([k]) => used.has(k))), cat: Object.values(cat).filter(c => ids.has(c.id)), at: Date.now() };
+}
+routes['GET /api/feed'] = async (req) => {
+  if (limited('feed:' + ip(req), 60, 6e4)) throw new HttpError(429, 'Muitas consultas. Aguarde um pouco.');
+  if (!feedCache || feedCache.at + FEED_TTL < Date.now()) feedCache = buildFeed(await db.recentStates(FEED_USERS));
+  return [200, feedCache];
+};
+export function _clearFeedCache() { feedCache = null; }
+// foto de perfil como imagem (a lista de atividade não carrega as fotos em base64)
+async function serveAvatar(req, res, url) {
+  if (limited('avatar:' + ip(req), 600, 6e4)) return send(res, 429, { error: 'Muitas consultas.' });
+  const u = await db.userByHandle(cleanHandle(url.searchParams.get('u')));
+  const s = u && await db.getState(u.id);
+  let av = ''; try { av = str((obj(JSON.parse(s.data).pf) || {}).av); } catch { av = ''; }
+  const m = AVATAR_RE.exec(av);
+  if (!m) return send(res, 404, { error: 'Sem foto.' });
+  const buf = Buffer.from(m[2], 'base64');
+  res.writeHead(200, { 'Content-Type': 'image/' + (m[1] === 'jpg' ? 'jpeg' : m[1]), 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' });
+  res.end(req.method === 'HEAD' ? undefined : buf);
+}
+const PUBLIC = new Set(['POST /api/signup', 'POST /api/login', 'POST /api/google', 'GET /api/config', 'POST /api/logout', 'GET /api/handle', 'GET /api/search', 'GET /api/profile', 'GET /api/feed']);
 
 // ---------- arquivos do site ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp' };
@@ -411,6 +492,9 @@ export const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   if (pathname === '/api/health') return send(res, 200, { ok: !!db, banco: db ? db.kind : 'sem conexão', erro: dbError, temDatabaseUrl: !!process.env.DATABASE_URL, node: process.version });
   if (!db) return send(res, 503, { error: 'O servidor está sem conexão com o banco de dados. Tente de novo em instantes.' });
+  if (pathname === '/api/avatar' && (req.method === 'GET' || req.method === 'HEAD')) {
+    try { return await serveAvatar(req, res, url); } catch (e) { console.error(hideUrls(e && e.stack || e)); return send(res, 500, { error: 'Erro no servidor.' }); }
+  }
   const key = `${req.method} ${pathname}`;
   const fn = routes[key];
   if (!fn) return send(res, 404, { error: 'Rota não encontrada.' });
