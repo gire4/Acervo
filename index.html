@@ -736,7 +736,7 @@ function quick(id){if(st.lib[id])return toast('Já está na sua biblioteca');set
 let FM=null,FML=0,SR=[];const FS={t:'filme',q:'',g:'',y:'',o:'new',n:36,live:null,lq:'',tm:null,tx:null},REL={};
 function rowsToObj(a){return{t:a[0],y:a[1],g:a[2],p:a[3],d:a[4],c:a[5],h:a[6],va:a[7],vc:a[8],r:a[9],o:a[10]}}
 /* TMDB: tmdb.json é atualizado todo dia pela GitHub Action; lido direto do GitHub para pegar a versão mais nova */
-const TIMG='https://image.tmdb.org/t/p/w342',TREPO='gire4/Acervo';let TM=null;
+const TIMG='https://image.tmdb.org/t/p/w342',TREPO='gire4/faves';let TM=null;
 async function loadTM(){for(const u of[`https://raw.githubusercontent.com/${TREPO}/main/tmdb.json`,'tmdb.json']){try{const r=await fetch(u,{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&j.m)return j}}catch(e){}}return null}
 async function loadFM(){if(FM||FML)return;FML=1;const tp=loadTM();
  try{const r=await fetch('filmes.json');if(!r.ok)throw 0;FM=(await r.json()).m.map(rowsToObj)}
