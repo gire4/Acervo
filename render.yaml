@@ -29,3 +29,6 @@ services:
         sync: false
       - key: PIX_CITY
         sync: false
+      # TMDB_TOKEN: a mesma chave do TMDB usada na GitHub Action (busca ao vivo de filmes e séries).
+      - key: TMDB_TOKEN
+        sync: false
