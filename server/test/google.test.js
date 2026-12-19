@@ -31,7 +31,7 @@ const call = async (method, path, body, token) => {
 };
 
 test('config mostra o ID de cliente', async () => {
-  assert.deepEqual((await call('GET', '/api/config')).body, { google: CID, pix: null });
+  assert.deepEqual((await call('GET', '/api/config')).body, { google: CID, pix: null, tmdb: false });
 });
 
 test('conta nova pelo Google: escolhe o @, entra de novo sem senha e cria uma senha', async () => {

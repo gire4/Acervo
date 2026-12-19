@@ -9,6 +9,7 @@
 //                    (ex.: https://gire4.github.io). Não precisa se o site for servido por aqui.
 //   STATIC_DIR       pasta do site servida em / (padrão: a pasta acima de server/)
 //   TRUST_PROXY      "1" se o servidor roda atrás de um proxy (Render, Fly, Railway...)
+//   TMDB_TOKEN       Chave do TMDB (Token de leitura v4 ou chave v3) para a busca ao vivo de filmes e séries.
 //   GOOGLE_CLIENT_ID ID de cliente OAuth do Google (Google Cloud > Credenciais). Sem ele, o
 //                    botão "Continuar com o Google" não aparece no site.
 //   PIX_KEY          chave Pix que recebe os cafés (CPF, CNPJ, e-mail, celular +55... ou aleatória)
@@ -22,6 +23,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { openStore } from './store.js';
+import { makeTmdb } from './tmdb.js';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -145,6 +147,15 @@ class HttpError extends Error { constructor(status, msg) { super(msg); this.stat
 // ---------- login com o Google ----------
 // O site recebe do Google um "ID token" (JWT assinado). Aqui conferimos a assinatura com as
 // chaves públicas do Google, para quem ele foi emitido (o nosso ID de cliente) e a validade.
+const TMDB = makeTmdb({ token: process.env.TMDB_TOKEN, base: process.env.TMDB_BASE || undefined });
+const tmdbType = v => (v === 'tv' || v === 'serie' ? 'tv' : 'movie');
+async function tmdbCall(req, fn) {
+  if (!TMDB.on) throw new HttpError(503, 'A busca no TMDB ainda não está configurada no servidor.');
+  if (limited('tmdb:' + ip(req), 120, 60e3)) throw new HttpError(429, 'Muitas buscas seguidas. Espere um pouco.');
+  try { return [200, await fn()]; }
+  catch (e) { if (e instanceof HttpError) throw e; console.error('TMDB:', e.message); throw new HttpError(502, 'O TMDB não respondeu agora. Tente de novo.'); }
+}
+const pageNum = v => Math.min(Math.max(parseInt(v, 10) || 1, 1), 500);
 const GOOGLE_IDS = (process.env.GOOGLE_CLIENT_ID || '').split(',').map(s => s.trim()).filter(Boolean);
 // ---------- Pix do "Me pague um café" ----------
 const ascii = (v, n) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 .,-]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -287,7 +298,23 @@ const routes = {
   },
 
   // o site pergunta o que está ligado (hoje: só o ID de cliente do Google, que é público)
-  'GET /api/config': async () => [200, { google: GOOGLE_IDS[0] || null, pix: PIX }],
+  'GET /api/config': async () => [200, { google: GOOGLE_IDS[0] || null, pix: PIX, tmdb: TMDB.on }],
+  'GET /api/tmdb/search': async (req, a, url) => {
+    const q = str(url.searchParams.get('q')).trim().slice(0, 100);
+    if (q.length < 2) throw new HttpError(400, 'Digite pelo menos 2 letras.');
+    return tmdbCall(req, () => TMDB.search(tmdbType(url.searchParams.get('type')), q, pageNum(url.searchParams.get('page'))));
+  },
+  'GET /api/tmdb/discover': async (req, a, url) => {
+    const sp = url.searchParams, year = str(sp.get('year')), sort = str(sp.get('sort')) || 'pop';
+    if (year && !/^(18|19|20)\d{2}s?$/.test(year)) throw new HttpError(400, 'Ano inválido.');
+    if (!['pop', 'new', 'old', 'top'].includes(sort)) throw new HttpError(400, 'Ordem inválida.');
+    return tmdbCall(req, () => TMDB.discover(tmdbType(sp.get('type')), { year, genre: str(sp.get('genre')).slice(0, 40), sort, p: pageNum(sp.get('page')) }));
+  },
+  'GET /api/tmdb/item': async (req, a, url) => {
+    const id = str(url.searchParams.get('id'));
+    if (!/^\d{1,9}$/.test(id)) throw new HttpError(400, 'Obra inválida.');
+    return tmdbCall(req, () => TMDB.item(tmdbType(url.searchParams.get('type')), id));
+  },
 
   // entrar ou criar conta com o Google
   'POST /api/google': async (req) => {
@@ -535,7 +562,7 @@ async function serveAvatar(req, res, url) {
   res.writeHead(200, { 'Content-Type': 'image/' + (m[1] === 'jpg' ? 'jpeg' : m[1]), 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' });
   res.end(req.method === 'HEAD' ? undefined : buf);
 }
-const PUBLIC = new Set(['POST /api/signup', 'POST /api/login', 'POST /api/google', 'GET /api/config', 'POST /api/logout', 'GET /api/handle', 'GET /api/search', 'GET /api/profile', 'GET /api/feed', 'GET /api/review']);
+const PUBLIC = new Set(['POST /api/signup', 'POST /api/login', 'POST /api/google', 'GET /api/config', 'POST /api/logout', 'GET /api/handle', 'GET /api/search', 'GET /api/profile', 'GET /api/feed', 'GET /api/review', 'GET /api/tmdb/search', 'GET /api/tmdb/discover', 'GET /api/tmdb/item']);
 
 // ---------- arquivos do site ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp' };
