@@ -39,7 +39,16 @@ CREATE TABLE IF NOT EXISTS states (
 ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS search_key TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT;
-CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub);`);
+CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub);
+CREATE TABLE IF NOT EXISTS comments (
+  id SERIAL PRIMARY KEY,
+  review_user TEXT NOT NULL,
+  review_key TEXT NOT NULL,
+  author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS comments_review ON comments(review_user, review_key);`);
   const one = async (sql, args) => row((await pool.query(sql, args)).rows[0]);
   const run = (sql, args) => pool.query(sql, args);
   return {
@@ -67,6 +76,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub);`);
     delOtherSessions: (uid, h) => run('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2', [uid, h]),
     delExpired: now => run('DELETE FROM sessions WHERE expires_at < $1', [now]),
     getState: uid => one('SELECT data, updated_at FROM states WHERE user_id = $1', [uid]),
+    addComment: async (ru, rk, aid, body, now) => (await one('INSERT INTO comments (review_user, review_key, author_id, body, created_at) VALUES ($1,$2,$3,$4,$5) RETURNING id', [ru, rk, aid, body, now])).id,
+    comments: async (ru, rk) => (await pool.query('SELECT c.id, c.body, c.created_at, c.author_id, u.username, u.display_name, s.data FROM comments c JOIN users u ON u.id = c.author_id LEFT JOIN states s ON s.user_id = c.author_id WHERE c.review_user = $1 AND c.review_key = $2 ORDER BY c.created_at, c.id LIMIT 500', [ru, rk])).rows.map(row),
+    commentById: id => one('SELECT * FROM comments WHERE id = $1', [id]),
+    delComment: id => run('DELETE FROM comments WHERE id = $1', [id]),
+    commentCounts: async () => (await pool.query('SELECT review_user, review_key, COUNT(*)::int AS n FROM comments GROUP BY review_user, review_key')).rows,
     recentStates: async limit => (await pool.query('SELECT u.username, u.display_name, s.data, s.updated_at FROM states s JOIN users u ON u.id = s.user_id ORDER BY s.updated_at DESC LIMIT $1', [limit])).rows,
     putState: (uid, data, now) => run(`INSERT INTO states (user_id, data, updated_at) VALUES ($1,$2,$3)
       ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`, [uid, data, now]),
@@ -90,6 +104,15 @@ CREATE TABLE IF NOT EXISTS users (
   bio TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS comments (
+  id INTEGER PRIMARY KEY,
+  review_user TEXT NOT NULL,
+  review_key TEXT NOT NULL,
+  author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS comments_review ON comments(review_user, review_key);
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -133,6 +156,11 @@ CREATE TABLE IF NOT EXISTS states (
     delOtherSessions: p('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?'),
     delExpired: p('DELETE FROM sessions WHERE expires_at < ?'),
     getState: p('SELECT data, updated_at FROM states WHERE user_id = ?'),
+    addComment: p('INSERT INTO comments (review_user, review_key, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)'),
+    comments: p('SELECT c.id, c.body, c.created_at, c.author_id, u.username, u.display_name, s.data FROM comments c JOIN users u ON u.id = c.author_id LEFT JOIN states s ON s.user_id = c.author_id WHERE c.review_user = ? AND c.review_key = ? ORDER BY c.created_at, c.id LIMIT 500'),
+    commentById: p('SELECT * FROM comments WHERE id = ?'),
+    delComment: p('DELETE FROM comments WHERE id = ?'),
+    commentCounts: p('SELECT review_user, review_key, COUNT(*) AS n FROM comments GROUP BY review_user, review_key'),
     recentStates: p('SELECT u.username, u.display_name, s.data, s.updated_at FROM states s JOIN users u ON u.id = s.user_id ORDER BY s.updated_at DESC LIMIT ?'),
     putState: p(`INSERT INTO states (user_id, data, updated_at) VALUES (?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
@@ -161,6 +189,11 @@ CREATE TABLE IF NOT EXISTS states (
     delExpired: async now => { s.delExpired.run(now); },
     getState: async uid => row(s.getState.get(uid)),
     recentStates: async limit => s.recentStates.all(limit),
+    addComment: async (...a) => Number(s.addComment.run(...a).lastInsertRowid),
+    comments: async (ru, rk) => s.comments.all(ru, rk).map(row),
+    commentById: async id => row(s.commentById.get(id)),
+    delComment: async id => { s.delComment.run(id); },
+    commentCounts: async () => s.commentCounts.all().map(x => ({ ...x, n: Number(x.n) })),
     putState: async (...a) => { s.putState.run(...a); },
     close: async () => db.close(),
   };

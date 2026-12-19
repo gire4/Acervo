@@ -275,6 +275,20 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 .sttip{position:absolute;z-index:60;background:var(--tx);color:var(--bg);font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:nowrap;box-shadow:0 6px 20px #0005}
 @media(max-width:900px){.stl{grid-template-columns:repeat(3,minmax(0,1fr))}.stl .hero{grid-column:span 3;grid-row:auto}}
 @media(max-width:600px){.stl{grid-template-columns:repeat(2,1fr)}.stl .hero{grid-column:span 2}.scol{height:160px;gap:3px}.sc small{font-size:10px}.stop{grid-template-columns:repeat(3,1fr)}}
+.rvo{display:grid;grid-template-columns:140px minmax(0,1fr);gap:22px;align-items:start}
+.rvo .rvc .cv{aspect-ratio:2/3;border-radius:10px}
+.rvt{min-width:0;display:flex;flex-direction:column;gap:8px}
+.rvx{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.65}
+.cmf textarea{width:100%;min-height:80px;resize:vertical}.cmfa{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.cml{display:flex;flex-direction:column;margin-top:12px}
+.cmr{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:14px 4px;border-bottom:1px solid var(--ln)}
+.cmr .fna{position:static;width:34px;height:34px;border-width:0}
+.cmh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}.cmh a{color:var(--tx)}
+.cmb p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.cmo{font-size:11px;font-weight:600;color:var(--ac);border:1px solid var(--ac);border-radius:99px;padding:1px 8px}
+.cmx{margin-left:auto;background:none;border:0;color:var(--mu);font:500 12px inherit;font-family:inherit;cursor:pointer}.cmx:hover{color:#ff6b6b}
+.atlk{text-decoration:none}
+@media(max-width:600px){.rvo{grid-template-columns:1fr;gap:12px}.rvo .rvc{width:96px}.rvo .att{font-size:19px!important}}
 </style>
 </head>
 <body>
@@ -692,7 +706,7 @@ addEventListener('resize',()=>umClose());addEventListener('hashchange',()=>umClo
 function au(){const e=$('#au');if(!e)return;if(SES){e.setAttribute('aria-haspopup','menu');e.setAttribute('aria-expanded','false');e.setAttribute('aria-label','Conta de '+U.me.n)}e.innerHTML=SES?`<i class="ai" style="${st.pf.av?`background-image:url(${st.pf.av})`:''}">${st.pf.av?'':E(U.me.n[0].toUpperCase())}</i><span>${E(U.me.n)}</span>`:'<i class="ai out"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z"/></svg></i><span>Entrar</span>'}
 au();
 const gate=t=>`<h1>${t}</h1><div class="pn" style="margin-top:18px;display:grid;gap:12px;max-width:480px"><p class="mu" style="margin:0">Entre na sua conta para ver seu perfil, sua estante e suas estatísticas.</p><div><a class="btn ac" href="#login" onclick="AT='in'">Entrar</a> <a class="btn" href="#login" onclick="AT='up'">Criar conta</a></div></div>`;
-function render(){const[p,a]=(location.hash.slice(1)||'home').split('-'),_t=edTrack(p),G=!SES&&{u:a==='me'&&'Meu perfil',edit:'Editar perfil',stats:'Estatísticas',m:'Match cultural',collections:'Minhas coleções',library:'Minha biblioteca',welcome:'Meu perfil'}[p],V={home,u:()=>rprof(a,prof),i:()=>item(a),library:()=>{if(a){location.replace(a==='minha'?'#library':'#acervo-'+a);return''}return lib()},acervo:()=>typeof bibP==='function'?bibP(a):'',collections:()=>{F.tab='col';F.col='';F.nc=1;return lib()},c:()=>col(a),stats:()=>stats()+goals(),feed:home,atividade:()=>typeof atvP==='function'?atvP():'<div class="em">Carregando…</div>',shop:shopP,cafe:cafeP,edit:editP,submit:subP,login:loginP,welcome:welcP,m:()=>rprof(a,match),filmes:()=>{location.replace('#acervo-filme');return''}},k={u:a==='me'?'login':'-',c:'library',collections:'library',m:'-',edit:'login'}[p]||p;
+function render(){const[p,a]=(location.hash.slice(1)||'home').split('-'),_t=edTrack(p),G=!SES&&{u:a==='me'&&'Meu perfil',edit:'Editar perfil',stats:'Estatísticas',m:'Match cultural',collections:'Minhas coleções',library:'Minha biblioteca',welcome:'Meu perfil'}[p],V={home,u:()=>rprof(a,prof),i:()=>item(a),library:()=>{if(a){location.replace(a==='minha'?'#library':'#acervo-'+a);return''}return lib()},acervo:()=>typeof bibP==='function'?bibP(a):'',collections:()=>{F.tab='col';F.col='';F.nc=1;return lib()},c:()=>col(a),stats:()=>stats()+goals(),feed:home,r:()=>typeof rvP==='function'?rvP(a):'<div class="em">Carregando…</div>',atividade:()=>typeof atvP==='function'?atvP():'<div class="em">Carregando…</div>',shop:shopP,cafe:cafeP,edit:editP,submit:subP,login:loginP,welcome:welcP,m:()=>rprof(a,match),filmes:()=>{location.replace('#acervo-filme');return''}},k={u:a==='me'?'login':'-',c:'library',collections:'library',m:'-',edit:'login'}[p]||p;
 document.querySelectorAll('.sb a').forEach(l=>l.classList.toggle('on',l.dataset.p===k));$('#v').innerHTML=G?gate(G):(V[p]||home)()}
 onhashchange=()=>{const n=location.hash.slice(1)||'home';if(ED&&n.split('-')[0]!=='edit'&&dirty()){PEND=n;location.hash='edit';askLeave();return}scrollTo(0,0);render()};render();setTimeout(()=>{ld=0;render()},450);
 </script>
@@ -787,8 +801,9 @@ function like(id,k){st.lk=st.lk||{};if(k.startsWith('me'))return toast('Essa ava
 function rvBlock(id){const rv=reviews(id),avg=rv.filter(r=>r.r).reduce((a,r,_,v)=>a+r.r/v.length,0);
  return`<h2>Avaliações da comunidade</h2>${rv.length?`<p style="margin:-4px 0 14px"><span class="stars">${stars(Math.round(avg))}</span> <b>${avg.toFixed(1)}</b> <span class="mu">média de ${rv.length} ${rv.length>1?'avaliações':'avaliação'} no Faves</span></p>`:''}
  <textarea id="rt" placeholder="Escreva o que você achou…"></textarea><p style="margin:8px 0 18px"><button class="btn ac" onclick="pub('${id}')">Publicar avaliação</button> <small class="mu">Sua nota entra junto com o texto.</small></p>
- ${rv.map(r=>`<div class="rv${r.me?' me':''}"><div class="rh"><a href="#u-${r.u}"><b>${r.me?'Você':U[r.u].n}</b></a><span class="stars">${stars(r.r||0)}</span>${r.me&&rvDate(r)?`<small class="mu">viu em ${dBR(rvDate(r))}</small>`:''}${r.e?'<small class="mu">· editada</small>':''}${r.me?`<span class="rva"><button class="btn" onclick="logOpen('${id}',{k:'${r.k}'})">✎ Editar</button><button class="btn" onclick="rvDel('${id}','${r.k}',this)">Excluir</button></span>`:`<button class="btn lk ${st.lk[r.k]?'on':''}" onclick="like('${id}','${r.k}')" aria-label="Curtir avaliação">${st.lk[r.k]?'♥':'♡'} ${r.n}</button>`}</div><p>${E(r.t)}</p></div>`).join('')}
- <p class="mu fnote">As mais curtidas aparecem primeiro. Por enquanto as avaliações e curtidas ficam salvas só neste navegador, junto com perfis de exemplo.</p>`}
+ ${rv.map(r=>`<div class="rv${r.me?' me':''}"><div class="rh"><a href="#u-${r.u}"><b>${r.me?'Você':U[r.u].n}</b></a><span class="stars">${stars(r.r||0)}</span>${r.me&&rvDate(r)?`<small class="mu">viu em ${dBR(rvDate(r))}</small>`:''}${r.e?'<small class="mu">· editada</small>':''}${r.me?`<span class="rva">${SES&&/^me\d{6,14}$/.test(r.k)?`<a class="btn" href="#r-${E(String(SES).toLowerCase())}~${r.k}">💬 Comentários</a>`:''}<button class="btn" onclick="logOpen('${id}',{k:'${r.k}'})">✎ Editar</button><button class="btn" onclick="rvDel('${id}','${r.k}',this)">Excluir</button></span>`:`<button class="btn lk ${st.lk[r.k]?'on':''}" onclick="like('${id}','${r.k}')" aria-label="Curtir avaliação">${st.lk[r.k]?'♥':'♡'} ${r.n}</button>`}</div><p>${E(r.t)}</p></div>`).join('')}
+ ${typeof rvReal==='function'?rvReal(id):''}
+ <p class="mu fnote">As avaliações de perfis de exemplo (kai.araujo, noa.sato, bia.rocha) são ilustrativas. As da comunidade vêm de quem usa o Faves.</p>`}
 
 /* Acervo: catálogo com abas por categoria. Só Filmes tem catálogo por enquanto. */
 const isF=()=>/^#(filmes|acervo(-filme)?)$/.test(location.hash);
@@ -1174,9 +1189,9 @@ function atvLoad(force){if(FD.busy||(!force&&FD.data&&Date.now()-FD.got<60000))r
   const rid=i=>map[i]&&I[map[i]]?map[i]:I[i]&&!I[i].ext?i:null,us={};
   Object.entries(d.users&&typeof d.users==='object'?d.users:{}).forEach(([k,v])=>{const h=clean(k,20).replace(/[^a-z0-9._]/gi,'').toLowerCase();if(!h||!v)return;const av=String(v.av||'');us[h]={n:clean(v.n,40)||h,h,av:GIFH.test(av)?av:/^[A-Za-z0-9_-]{10}$/.test(av)&&API?API+'/api/avatar?u='+encodeURIComponent(h)+'&v='+av:''}});
   const ev=(Array.isArray(d.events)?d.events:[]).map(e=>{const id=rid(e&&e.id),u=String(e&&e.u||'').toLowerCase();if(!id||!us[u]||!/^(review|log|fav)$/.test(e.t))return null;
-   return{t:e.t,id,u,ts:+e.ts||0,r:Math.max(0,Math.min(5,e.r|0)),x:typeof e.x==='string'?e.x.slice(0,1500):'',k:typeof e.k==='string'?e.k.slice(0,80):'',d:/^\d{4}-\d{2}-\d{2}$/.test(e.d||'')?e.d:'',e:e.e?1:0,n:Math.max(0,e.n|0)}}).filter(Boolean);
+   return{t:e.t,id,u,ts:+e.ts||0,r:Math.max(0,Math.min(5,e.r|0)),x:typeof e.x==='string'?e.x.slice(0,1500):'',k:typeof e.k==='string'?e.k.slice(0,80):'',d:/^\d{4}-\d{2}-\d{2}$/.test(e.d||'')?e.d:'',e:e.e?1:0,n:Math.max(0,e.n|0),c:Math.max(0,e.c|0)}}).filter(Boolean);
   FD.data={ev,us};FD.got=Date.now();FD.lk0={...(st.lk||{})}})
- .catch(e=>{FD.err=e.message||'Não foi possível carregar a atividade.'}).finally(()=>{FD.busy=0;if(/^#atividade/.test(location.hash))render()})}
+ .catch(e=>{FD.err=e.message||'Não foi possível carregar a atividade.'}).finally(()=>{FD.busy=0;if(/^#(atividade|i-)/.test(location.hash))render()})}
 const atvAgo=ts=>{const s=(Date.now()-ts)/1000;if(s<60)return'agora';if(s<3600)return'há '+Math.floor(s/60)+' min';if(s<86400)return'há '+Math.floor(s/3600)+' h';const d=Math.floor(s/86400);if(d<2)return'ontem';if(d<30)return'há '+d+' dias';const z=new Date(ts);return String(z.getDate()).padStart(2,'0')+'/'+String(z.getMonth()+1).padStart(2,'0')+'/'+z.getFullYear()};
 const atvMe=()=>SES?String(SES).toLowerCase():'';
 const atvLikes=e=>{const k='@'+e.u+':'+e.k;st.lk=st.lk||{};return e.n+(st.lk[k]?1:0)-(FD.lk0[k]?1:0)};
@@ -1192,7 +1207,7 @@ function atvRow(e){const x=FD.data.us[e.u],me=e.u===atvMe(),lk=e.t==='review'?at
  <a class="att" href="#i-${e.id}">${E(I[e.id].t)} <small class="mu">${I[e.id].y||''}</small></a>
  ${e.r?`<div class="stars">${stars(e.r)}</div>`:''}
  ${e.x?`<p class="atx${long?' cut':''}">${E(e.x)}</p>${long?`<button class="atm" onclick="this.previousElementSibling.classList.remove('cut');this.remove()">Ler mais</button>`:''}`:''}
- <div class="atf">${e.t==='review'?`<button class="atlk${on?' on':''}" onclick="atvLike('${E(e.u)}','${E(e.k)}')" aria-pressed="${on?'true':'false'}">${IC.heart}<span>${lk}</span></button>`:''}${e.e?'<small class="mu">editada</small>':''}${atvEd(e)}</div>
+ <div class="atf">${e.t==='review'?`<button class="atlk${on?' on':''}" onclick="atvLike('${E(e.u)}','${E(e.k)}')" aria-pressed="${on?'true':'false'}">${IC.heart}<span>${lk}</span></button>`:''}${e.t==='review'?`<a class="atlk" href="#r-${E(e.u)}~${E(e.k)}" aria-label="Abrir avaliação e comentários">💬 <span>${e.c||0}</span></a>`:''}${e.e?'<small class="mu">editada</small>':''}${atvEd(e)}</div>
  </div></article>`}
 function atvP(){atvLoad();
  const head=`<h1>Atividade</h1><p class="mu" style="margin:-6px 0 18px">O que a comunidade do Faves anda vendo, jogando, lendo e ouvindo.</p>`;
@@ -1216,6 +1231,41 @@ function atvP(){atvLoad();
  <aside class="atsd">${hotL.length?`<section class="pn"><b class="ats">Em alta na comunidade</b><div class="ath6">${hotL.map(i=>`<a href="#i-${i}" title="${E(I[i].t)}">${cv(i)}</a>`).join('')}</div></section>`:''}
  ${ppl.length?`<section class="pn"><b class="ats">Perfis ativos</b>${ppl.map(h=>{const x=us[h],f=fol.has(h);return`<div class="atp"><a href="#u-@${E(h)}">${atvAv(x)}<span class="tpt"><span>${E(x.n)}</span><small>@${E(x.h)} · ${act[h]} ${act[h]===1?'atividade':'atividades'}</small></span></a>${SES?`<button class="btn ${f?'':'ac'}" onclick="atvFollow('${E(h)}')">${f?'Seguindo':'Seguir'}</button>`:''}</div>`}).join('')}</section>`:''}
  <p class="mu" style="font-size:12px;margin:4px 2px"><button class="btn" onclick="atvLoad(1);toast('Atualizando…')">↻ Atualizar</button></p></aside></div>`}
+
+/* ===== Avaliação aberta (#r-usuario~chave): resenha completa + comentários ===== */
+const RVP={};
+function rvRef(a){const m=/^([a-z0-9._]{3,20})~(me-?\d{1,14})$/i.exec(String(a||''));return m?{h:m[1].toLowerCase(),k:m[2]}:null}
+function rvLoad(a,force){const R=RVP[a]=RVP[a]||{};if(R.busy||((R.data||R.err)&&!force))return;const q=rvRef(a);if(!q){R.err='Endereço de avaliação inválido.';return}R.busy=1;R.err='';
+ api('review?u='+encodeURIComponent(q.h)+'&k='+encodeURIComponent(q.k)).then(d=>{const v=d.review||{};let id=null;const c=d.cat;
+  if(c&&typeof c.t==='string'){id=I[c.id]&&!I[c.id].ext?c.id:mkMovie({h:typeof c.h==='string'?clean(c.h):'',t:clean(c.t),y:clean(c.y,10),p:typeof c.p==='string'&&/^https:\/\/[^\s'"()<>\\]+$/.test(c.p)?c.p:'',c:typeof c.b==='string'?[clean(c.b,300)]:[],g:Array.isArray(c.g)?c.g.map(g=>clean(g,40)).slice(0,6):[]})}else if(I[v.id]&&!I[v.id].ext)id=v.id;
+  const av=(x,h)=>{x=String(x||'');return GIFH.test(x)?x:/^[A-Za-z0-9_-]{10}$/.test(x)&&API?API+'/api/avatar?u='+encodeURIComponent(h)+'&v='+x:''};
+  const h=clean(v.u,20).replace(/[^a-z0-9._]/gi,'').toLowerCase();
+  R.data={id,h,k:q.k,n:clean(v.n,40)||h,av:av(v.av,h),x:typeof v.x==='string'?v.x:'',r:Math.max(0,Math.min(5,v.r|0)),d:/^\d{4}-\d{2}-\d{2}$/.test(v.d||'')?v.d:'',e:v.e?1:0,f:v.f?1:0,ts:+v.ts||0,likes:Math.max(0,v.likes|0),
+   cm:(Array.isArray(d.comments)?d.comments:[]).map(c=>{const u=clean(c.u,20).replace(/[^a-z0-9._]/gi,'').toLowerCase();return{id:c.id|0,u,n:clean(c.n,40)||u,av:av(c.av,u),x:typeof c.x==='string'?c.x.slice(0,1000):'',ts:+c.ts||0}})};
+  R.lk0={...(st.lk||{})}})
+ .catch(e=>{R.err=e.s===404?'Essa avaliação não existe mais. Ela pode ter sido apagada.':e.message}).finally(()=>{R.busy=0;if(location.hash==='#r-'+a)render()})}
+async function cmSend(a){const R=RVP[a],t=$('#cm-t'),b=$('#cm-b');if(!R||!R.data||!t)return;const x=t.value.trim();if(!x)return toast('Escreva um comentário');if(!SES)return toast('Entre na sua conta para comentar');
+ b.disabled=true;try{const d=await api('comments',{m:'POST',b:{u:R.data.h,k:R.data.k,t:x}});const c=d.comment;R.data.cm.push({id:c.id,u:String(c.u).toLowerCase(),n:c.n,av:U.me.pf&&U.me.pf.av&&GIFH.test(U.me.pf.av)?U.me.pf.av:(st.pf&&st.pf.av?st.pf.av:''),x:c.x,ts:c.ts});t.value='';render();toast('Comentário publicado')}
+ catch(e){if(e.s===401&&typeof expired==='function')return expired();toast(e.message)}finally{const bb=$('#cm-b');if(bb)bb.disabled=false}}
+async function cmDel(a,id,b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmar';setTimeout(()=>{if(document.contains(b)){delete b.dataset.ok;b.textContent='Apagar'}},4000);return}
+ try{await api('comments?id='+id,{m:'DELETE'});const R=RVP[a];R.data.cm=R.data.cm.filter(c=>c.id!==id);render();toast('Comentário apagado')}catch(e){toast(e.message)}}
+function rvP(a){rvLoad(a);const R=RVP[a]||{},back=`<p style="margin:0 0 14px"><a class="mu" href="javascript:history.length>1?history.back():location.hash='#atividade'">← Voltar</a></p>`;
+ if(!R.data)return back+(R.err?`<div class="pn"><div class="em">${E(R.err)}</div></div>`:'<div class="pn"><div class="em">Carregando avaliação…</div></div>');
+ const v=R.data,me=atvMe(),mine=v.h===me,key='@'+v.h+':'+v.k,on=st.lk&&st.lk[key],lk=v.likes+(on?1:0)-(R.lk0[key]?1:0),it=v.id&&I[v.id];
+ const avi=(x,n)=>`<i class="fna" style="${x?`background-image:url('${E(x)}')`:''}">${x?'':E(String(n||'?')[0].toUpperCase())}</i>`;
+ const cms=v.cm.map(c=>`<div class="cmr"><a href="${c.u===me?'#u-me':'#u-@'+E(c.u)}">${avi(c.av,c.n)}</a><div class="cmb"><div class="cmh"><a href="${c.u===me?'#u-me':'#u-@'+E(c.u)}"><b>${E(c.n)}</b></a>${c.u===v.h?'<span class="cmo">autora da resenha</span>':''}<span class="mu">${atvAgo(c.ts)}</span>${me&&(c.u===me||mine)?`<button class="cmx" onclick="cmDel('${E(a)}',${c.id},this)">Apagar</button>`:''}</div><p>${E(c.x)}</p></div></div>`).join('');
+ return`${back}<article class="rvo pn">${it?`<a class="rvc" href="#i-${v.id}">${cv(v.id)}</a>`:''}<div class="rvt">
+ <div class="ath"><a class="atu" href="${mine?'#u-me':'#u-@'+E(v.h)}">${avi(v.av,v.n)}<b>${E(v.n)}</b></a><span class="mu">resenhou${v.d?' · viu em '+v.d.split('-').reverse().join('/'):''}</span><span class="mu atw">${atvAgo(v.ts)}</span></div>
+ ${it?`<a class="att" href="#i-${v.id}" style="font-size:26px">${E(it.t)} <small class="mu">${it.y||''}</small></a>`:''}
+ <div style="display:flex;gap:10px;align-items:center">${v.r?`<span class="stars" style="font-size:18px">${stars(v.r)}</span>`:''}${v.f?`<span style="color:#ff5c8a" title="Favorito">♥</span>`:''}</div>
+ <p class="rvx">${E(v.x)}</p>
+ <div class="atf"><button class="atlk${on?' on':''}" onclick="${mine?"toast('Essa resenha é sua')":`atvLike('${E(v.h)}','${E(v.k)}')`}" aria-pressed="${on?'true':'false'}">${IC.heart}<span>${lk}</span></button><span class="mu">💬 ${v.cm.length} ${v.cm.length===1?'comentário':'comentários'}</span>${v.e?'<small class="mu">editada</small>':''}${mine&&v.id&&st.rev[v.id]?`<button class="btn aed" onclick="logOpen('${v.id}',{k:'${v.k}'})">✎ Editar</button>`:''}</div></div></article>
+ <h2 style="margin-top:26px">Comentários</h2>
+ <div class="pn cmf">${SES?`<textarea id="cm-t" maxlength="1000" placeholder="Escreva um comentário…" oninput="$('#cm-n').textContent=this.value.length+'/1000'"></textarea><div class="cmfa"><small id="cm-n" class="mu">0/1000</small><button id="cm-b" class="btn ac" onclick="cmSend('${E(a)}')">Comentar</button></div>`:`<p class="mu" style="margin:0">Para comentar, <a href="#login" style="color:var(--ac)">entre na sua conta</a>.</p>`}</div>
+ <div class="cml">${cms||'<div class="em">Nenhum comentário ainda. Seja a primeira pessoa a comentar.</div>'}</div>`}
+/* avaliações reais de outras pessoas na página da obra (vêm da Atividade) */
+function rvReal(id){if(typeof atvLoad!=='function')return'';atvLoad();if(!FD.data)return'';const me=atvMe(),L=FD.data.ev.filter(e=>e.t==='review'&&e.id===id&&e.u!==me);if(!L.length)return'';
+ return`<h3 style="margin:22px 0 10px">Da comunidade</h3>${L.slice(0,10).map(e=>{const x=FD.data.us[e.u];return`<div class="rv"><div class="rh"><a href="#u-@${E(e.u)}"><b>${E(x.n)}</b></a><span class="stars">${stars(e.r||0)}</span><small class="mu">${atvAgo(e.ts)}</small><span class="rva"><a class="btn" href="#r-${E(e.u)}~${E(e.k)}">💬 ${e.c||0}</a><button class="btn lk ${st.lk&&st.lk['@'+e.u+':'+e.k]?'on':''}" onclick="atvLike('${E(e.u)}','${E(e.k)}')">${st.lk&&st.lk['@'+e.u+':'+e.k]?'♥':'♡'} ${atvLikes(e)}</button></span></div><p>${E(e.x.length>400?e.x.slice(0,400)+'…':e.x)}</p>${e.x.length>400?`<a href="#r-${E(e.u)}~${E(e.k)}" style="color:var(--ac);font-size:13px">Ler a resenha inteira</a>`:''}</div>`}).join('')}`}
 </script>
 </body>
 </html>

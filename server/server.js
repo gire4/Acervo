@@ -407,7 +407,11 @@ const AVATAR_RE = /^data:image\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)
 const GIF_RE = /^https:\/\/(media\d?\.giphy\.com|i\.giphy\.com|media\.tenor\.com|c\.tenor\.com)\/[^\s'"()<>\\]+$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const LOG_VERBS = new Set(['assistiu', 'concluiu']);
-let feedCache = null;
+let feedCache = null, feedLikes = {};
+async function getFeed() {
+  if (!feedCache || feedCache.at + FEED_TTL < Date.now()) feedCache = buildFeed(await db.recentStates(FEED_USERS));
+  return feedCache;
+}
 const avTag = av => crypto.createHash('sha1').update(av).digest('base64url').slice(0, 10);
 export function buildFeed(rows) {
   const ev = [], users = {}, cat = {}, likes = {};
@@ -459,12 +463,64 @@ export function buildFeed(rows) {
   const out = ev.slice(0, FEED_MAX);
   for (const e of out) if (e.t === 'review') e.n = likes['@' + e.u + ':' + e.k] || 0;
   const used = new Set(out.map(e => e.u)), ids = new Set(out.map(e => e.id));
+  feedLikes = likes;
   return { events: out, users: Object.fromEntries(Object.entries(users).filter(([k]) => used.has(k))), cat: Object.values(cat).filter(c => ids.has(c.id)), at: Date.now() };
 }
 routes['GET /api/feed'] = async (req) => {
   if (limited('feed:' + ip(req), 60, 6e4)) throw new HttpError(429, 'Muitas consultas. Aguarde um pouco.');
-  if (!feedCache || feedCache.at + FEED_TTL < Date.now()) feedCache = buildFeed(await db.recentStates(FEED_USERS));
-  return [200, feedCache];
+  const f = await getFeed(), cc = {};
+  for (const x of await db.commentCounts()) cc[x.review_user + ':' + x.review_key] = Number(x.n);
+  return [200, { ...f, events: f.events.map(e => (e.t === 'review' ? { ...e, c: cc[e.u + ':' + e.k] || 0 } : e)) }];
+};
+
+// ---------- uma avaliação aberta, com comentários ----------
+const avOf = data => { let av = ''; try { av = str((obj(obj(JSON.parse(data)) && JSON.parse(data).pf) || {}).av); } catch { av = ''; } return AVATAR_RE.test(av) ? avTag(av) : GIF_RE.test(av) ? av : ''; };
+async function findReview(handle, key) {
+  const u = await db.userByHandle(cleanHandle(handle));
+  if (!u || !/^me\d{6,14}$|^me-?\d{1,12}$/.test(str(key))) return null;
+  const s = await db.getState(u.id);
+  let d = null; try { d = obj(JSON.parse(s.data)); } catch { d = null; }
+  if (!d) return null;
+  for (const [id, list] of Object.entries(obj(d.rev) || {})) {
+    if (!Array.isArray(list)) continue;
+    const r = list.find(x => obj(x) && x.u === 'me' && x.k === key && str(x.t).trim());
+    if (!r) continue;
+    const c = (Array.isArray(d.cat) ? d.cat : []).find(x => obj(x) && x.id === id);
+    const l = obj(obj(d.lib) && d.lib[id]) || {};
+    const m = /^me(\d{12,14})$/.exec(key);
+    return { u, review: { id, x: str(r.t).slice(0, 5000), r: Math.max(0, Math.min(5, r.r | 0)), d: DAY_RE.test(str(r.d)) ? r.d : '', e: r.e ? 1 : 0, ts: m ? Number(m[1]) : 0, f: l.f ? 1 : 0 },
+      cat: c ? { id: c.id, t: c.t, y: c.y, p: c.p, h: c.h, b: c.b, g: c.g } : null, av: avOf(s.data) };
+  }
+  return null;
+}
+const pubComment = c => ({ id: c.id, u: c.username, n: c.display_name || c.username, av: avOf(c.data || ''), x: c.body, ts: Number(c.created_at) });
+routes['GET /api/review'] = async (req, a, url) => {
+  if (limited('review:' + ip(req), 120, 6e4)) throw new HttpError(429, 'Muitas consultas. Aguarde um pouco.');
+  const h = cleanHandle(url.searchParams.get('u')), k = str(url.searchParams.get('k')).slice(0, 40);
+  const f = await findReview(h, k);
+  if (!f) throw new HttpError(404, 'Essa avaliação não existe mais.');
+  await getFeed();
+  const lk = feedLikes['@' + f.u.username_lc + ':' + k] || 0;
+  return [200, { review: { ...f.review, k, u: f.u.username, n: f.u.display_name || f.u.username, av: f.av, likes: lk }, cat: f.cat, comments: (await db.comments(f.u.username_lc, k)).map(pubComment) }];
+};
+routes['POST /api/comments'] = async (req, a) => {
+  if (limited('comment:' + a.user.id, 20, 6e4)) throw new HttpError(429, 'Você comentou muitas vezes seguidas. Aguarde um pouco.');
+  const b = await readJson(req);
+  const text = str(b.t).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  if (!text) throw new HttpError(400, 'Escreva um comentário.');
+  if (text.length > 1000) throw new HttpError(400, 'O comentário pode ter até 1000 caracteres.');
+  const f = await findReview(b.u, str(b.k).slice(0, 40));
+  if (!f) throw new HttpError(404, 'Essa avaliação não existe mais.');
+  const now = Date.now(), id = await db.addComment(f.u.username_lc, str(b.k), a.user.id, text, now);
+  const s = await db.getState(a.user.id);
+  return [201, { comment: pubComment({ id, body: text, created_at: now, username: a.user.username, display_name: a.user.display_name, data: s ? s.data : '' }) }];
+};
+routes['DELETE /api/comments'] = async (req, a, url) => {
+  const c = await db.commentById(Number(url.searchParams.get('id')) || 0);
+  if (!c) return [204, undefined];
+  if (Number(c.author_id) !== a.user.id && c.review_user !== a.user.username_lc) throw new HttpError(403, 'Você só pode apagar os seus comentários ou os da sua avaliação.');
+  await db.delComment(c.id);
+  return [204, undefined];
 };
 export function _clearFeedCache() { feedCache = null; }
 // foto de perfil como imagem (a lista de atividade não carrega as fotos em base64)
@@ -479,7 +535,7 @@ async function serveAvatar(req, res, url) {
   res.writeHead(200, { 'Content-Type': 'image/' + (m[1] === 'jpg' ? 'jpeg' : m[1]), 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' });
   res.end(req.method === 'HEAD' ? undefined : buf);
 }
-const PUBLIC = new Set(['POST /api/signup', 'POST /api/login', 'POST /api/google', 'GET /api/config', 'POST /api/logout', 'GET /api/handle', 'GET /api/search', 'GET /api/profile', 'GET /api/feed']);
+const PUBLIC = new Set(['POST /api/signup', 'POST /api/login', 'POST /api/google', 'GET /api/config', 'POST /api/logout', 'GET /api/handle', 'GET /api/search', 'GET /api/profile', 'GET /api/feed', 'GET /api/review']);
 
 // ---------- arquivos do site ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp' };

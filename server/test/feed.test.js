@@ -70,3 +70,39 @@ test('configuração do Pix aceita os tipos de chave e recusa formatos estranhos
   assert.ok('pix' in c);
 });
 const base0 = () => base;
+
+test('avaliação aberta: comentar, listar, contar no feed e apagar', async () => {
+  const dono = (await call('POST', '/api/signup', { username: 'dona.rv', email: 'dona@ex.com', password: '12345678' })).body.token;
+  const leitor = (await call('POST', '/api/signup', { username: 'leitor', email: 'leitor@ex.com', password: '12345678' })).body.token;
+  const outro = (await call('POST', '/api/signup', { username: 'outro', email: 'outro@ex.com', password: '12345678' })).body.token;
+  const k = 'me' + Date.UTC(2026, 11, 1);
+  await call('PUT', '/api/state', { data: { lib: { dune: { s: 'done', r: 4, d: '2026-12-01' } }, rev: { dune: [{ u: 'me', t: 'Gostei muito.', r: 4, k, d: '2026-12-01' }] } } }, dono);
+  assert.equal((await call('GET', '/api/review?u=dona.rv&k=me123')).status, 404);
+  const v = await call('GET', `/api/review?u=dona.rv&k=${k}`);
+  assert.equal(v.status, 200);
+  assert.equal(v.body.review.x, 'Gostei muito.');
+  assert.equal(v.body.review.id, 'dune');
+  assert.deepEqual(v.body.comments, []);
+
+  assert.equal((await call('POST', '/api/comments', { u: 'dona.rv', k, t: 'oi' })).status, 401);
+  assert.equal((await call('POST', '/api/comments', { u: 'dona.rv', k, t: '   ' }, leitor)).status, 400);
+  assert.equal((await call('POST', '/api/comments', { u: 'dona.rv', k, t: 'x'.repeat(1001) }, leitor)).status, 400);
+  assert.equal((await call('POST', '/api/comments', { u: 'dona.rv', k: 'me999', t: 'oi' }, leitor)).status, 404);
+  const c1 = await call('POST', '/api/comments', { u: 'dona.rv', k, t: '  Concordo!\n\n\n\nDemais.  ' }, leitor);
+  assert.equal(c1.status, 201);
+  assert.equal(c1.body.comment.x, 'Concordo!\n\nDemais.');
+  assert.equal(c1.body.comment.u, 'leitor');
+  const c2 = await call('POST', '/api/comments', { u: 'dona.rv', k, t: 'Eu também.' }, outro);
+
+  const lst = await call('GET', `/api/review?u=dona.rv&k=${k}`);
+  assert.deepEqual(lst.body.comments.map(c => [c.u, c.x]), [['leitor', 'Concordo!\n\nDemais.'], ['outro', 'Eu também.']]);
+  _clearFeedCache();
+  const f = await call('GET', '/api/feed');
+  assert.equal(f.body.events.find(e => e.u === 'dona.rv' && e.k === k).c, 2);
+
+  // só o autor ou a dona da avaliação apagam
+  assert.equal((await call('DELETE', `/api/comments?id=${c1.body.comment.id}`, null, outro)).status, 403);
+  assert.equal((await call('DELETE', `/api/comments?id=${c1.body.comment.id}`, null, leitor)).status, 204);
+  assert.equal((await call('DELETE', `/api/comments?id=${c2.body.comment.id}`, null, dono)).status, 204);
+  assert.deepEqual((await call('GET', `/api/review?u=dona.rv&k=${k}`)).body.comments, []);
+});
