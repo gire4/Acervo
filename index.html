@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<head>
+<head><script>try{if(localStorage.getItem("faves_tema")==="claro")document.documentElement.dataset.theme="light"}catch(e){}</script>
 <meta charset="utf-8">
 <title>Faves</title>
 <meta name="claude:search" content="Faves é uma biblioteca pessoal e rede social de cultura: registre filmes, séries, animes, mangás, livros, jogos, HQs e álbuns, avalie, favorite e monte coleções. Tem perfil com Top 5, estatísticas, feed e Match Cultural entre usuários. Visual escuro de scrapbook digital com destaque âmbar. Parecido com Letterboxd, Goodreads e Backloggd.">
@@ -180,10 +180,29 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 .ck.ckv{background:none;box-shadow:none;border-radius:0;width:58px;height:54px;display:block;filter:drop-shadow(0 6px 8px #0009);margin-top:-4px}.ck.ckv svg{width:100%;height:100%;display:block;overflow:visible}
 .etl .tck .ck.ckv,.cit .ck.ckv{width:46px;height:43px}
 .mini.ckm{background:none!important;display:grid;place-items:center}.mini.ckm .ck.ckv{width:64px;height:60px;margin:0}
+/* ===== modo claro ===== */
+:root[data-theme=light] .car .sl{color:#f2f0eb}:root[data-theme=light] .car .sl p{color:#b9b5ad}:root[data-theme=light] .car .sl .btn:not(.ac){background:#2a2a30;color:#f2f0eb;border-color:#3a3a42}
+:root[data-theme=light]{--bg:#f5f3ee;--pn:#ffffff;--p2:#ece9e2;--ln:#dedad1;--tx:#1d1c1a;--mu:#6b6862;--ac:#f2a316;color-scheme:light}
+[data-theme=light] .mft{background:var(--p2)}
+[data-theme=light] .tps input,[data-theme=light] .cpk .hx,[data-theme=light] .segt,[data-theme=light] [style*="#0e0e11"]{background:var(--p2)!important}
+[data-theme=light] .tpl li,[data-theme=light] .tpi.on{background:#0000000a}
+[data-theme=light] .tpi:hover,[data-theme=light] .frw:hover{background:#0000000d}
+[data-theme=light] .hd{background:#0000000f}.hd.hx{background:none}
+[data-theme=light] .crw canvas{background:#e4e1da}
+[data-theme=light] .cpk{background-color:#fff}
+[data-theme=light] .mdl{background:#0006}
+[data-theme=light] .mbx,[data-theme=light] .authc{box-shadow:0 24px 60px #0002}
+[data-theme=light] .auth::before{opacity:.6}
+/* botão de tema no menu */
+.thb{display:flex;align-items:center;gap:9px;margin-top:auto;margin-bottom:6px;padding:9px 12px;border-radius:8px;border:1px solid var(--ln);background:none;color:var(--mu);font:inherit;font-weight:500;cursor:pointer;transition:.15s;text-align:left}
+.thb:hover{background:var(--pn);color:var(--tx)}
+.thb svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sb .thb~a#au{margin-top:0}
+@media(max-width:800px){.sb .thb{margin:0;flex:none;flex-direction:column;justify-content:center;gap:2px;font-size:11px;padding:8px 6px;border:0;width:52px}.sb .thb span{display:none}.sb .thb svg{width:20px;height:20px}}
 </style>
 </head>
 <body>
-<div id="app"><nav class="sb"><div class="logo">faves<span>.</span></div><a href="#home" data-p="home">Descobrir</a><a href="#library" data-p="library">Biblioteca</a><a href="#stats" data-p="stats">Estatísticas</a><a href="#shop" data-p="shop">Loja</a><a href="#cafe" data-p="cafe">Apoiar</a><a href="#login" data-p="login" id="au">Entrar</a></nav>
+<div id="app"><nav class="sb"><div class="logo">faves<span>.</span></div><a href="#home" data-p="home">Descobrir</a><a href="#library" data-p="library">Biblioteca</a><a href="#stats" data-p="stats">Estatísticas</a><a href="#shop" data-p="shop">Loja</a><a href="#cafe" data-p="cafe">Apoiar</a><button class="thb" id="thb" onclick="thTog()"></button><a href="#login" data-p="login" id="au">Entrar</a></nav>
 <main><div class="top"><input id="q" placeholder="Pesquisar obras e pessoas…" oninput="srch(this.value)" onblur="setTimeout(()=>$('#sr').style.display='none',200)"><div id="sr"></div></div><div id="v"></div></main></div>
 <div id="toast"></div><div id="md" onclick="if(event.target===this)this.classList.remove('on')"><div class="pn" id="mb"></div></div>
 <script>
@@ -985,6 +1004,12 @@ async function gUp(){if(BZ)return;const e=m=>{const x=$('#ger');if(x)x.textConte
  if(n&&/[<>"'`&\\]/.test(n))return e('O nome de exibição não pode ter < > " \' ` & ou \\.');if(!/^[a-z0-9._]{3,20}$/.test(u))return e('O @ precisa ter de 3 a 20 caracteres: letras, números, ponto e underline.');
  BZ=1;e('Criando conta…');let r;try{r=await api('google',{m:'POST',b:{credential:GCRED,username:u,displayName:n||undefined,state:fresh()}})}catch(x){BZ=0;return e(x.s===401?'O login com o Google expirou. Feche esta janela e clique de novo em “Continuar com o Google”.':x.message)}
  setSes(r.token,r.user,r.state);location.hash=r.needUsername?'login':'welcome';location.reload()}
+
+/* ===== modo claro / escuro (fica salvo neste navegador) ===== */
+const THI={sun:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',moon:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>'};
+function thPaint(){const b=document.getElementById('thb');if(!b)return;const l=document.documentElement.dataset.theme==='light';b.innerHTML=(l?THI.moon:THI.sun)+`<span>${l?'Modo escuro':'Modo claro'}</span>`;b.setAttribute('aria-label',l?'Mudar para o modo escuro':'Mudar para o modo claro');b.title=l?'Modo escuro':'Modo claro'}
+function thTog(){const l=document.documentElement.dataset.theme!=='light';if(l)document.documentElement.dataset.theme='light';else delete document.documentElement.dataset.theme;try{localStorage.setItem('faves_tema',l?'claro':'escuro')}catch(e){}thPaint()}
+thPaint();
 </script>
 </body>
 </html>
