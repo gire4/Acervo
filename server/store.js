@@ -67,6 +67,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub);`);
     delOtherSessions: (uid, h) => run('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2', [uid, h]),
     delExpired: now => run('DELETE FROM sessions WHERE expires_at < $1', [now]),
     getState: uid => one('SELECT data, updated_at FROM states WHERE user_id = $1', [uid]),
+    recentStates: async limit => (await pool.query('SELECT u.username, u.display_name, s.data, s.updated_at FROM states s JOIN users u ON u.id = s.user_id ORDER BY s.updated_at DESC LIMIT $1', [limit])).rows,
     putState: (uid, data, now) => run(`INSERT INTO states (user_id, data, updated_at) VALUES ($1,$2,$3)
       ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`, [uid, data, now]),
     close: () => pool.end(),
@@ -132,6 +133,7 @@ CREATE TABLE IF NOT EXISTS states (
     delOtherSessions: p('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?'),
     delExpired: p('DELETE FROM sessions WHERE expires_at < ?'),
     getState: p('SELECT data, updated_at FROM states WHERE user_id = ?'),
+    recentStates: p('SELECT u.username, u.display_name, s.data, s.updated_at FROM states s JOIN users u ON u.id = s.user_id ORDER BY s.updated_at DESC LIMIT ?'),
     putState: p(`INSERT INTO states (user_id, data, updated_at) VALUES (?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
   };
@@ -158,6 +160,7 @@ CREATE TABLE IF NOT EXISTS states (
     delOtherSessions: async (uid, h) => { s.delOtherSessions.run(uid, h); },
     delExpired: async now => { s.delExpired.run(now); },
     getState: async uid => row(s.getState.get(uid)),
+    recentStates: async limit => s.recentStates.all(limit),
     putState: async (...a) => { s.putState.run(...a); },
     close: async () => db.close(),
   };
