@@ -37,13 +37,18 @@ CREATE TABLE IF NOT EXISTS states (
   updated_at BIGINT NOT NULL
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS search_key TEXT NOT NULL DEFAULT '';`);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS search_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub);`);
   const one = async (sql, args) => row((await pool.query(sql, args)).rows[0]);
   const run = (sql, args) => pool.query(sql, args);
   return {
     kind: 'postgres',
     userByLogin: login => one('SELECT * FROM users WHERE username_lc = $1 OR email = $1', [login]),
     userById: id => one('SELECT * FROM users WHERE id = $1', [id]),
+    userByEmail: e => one('SELECT * FROM users WHERE email = $1', [e]),
+    userByGoogle: g => one('SELECT * FROM users WHERE google_sub = $1', [g]),
+    setGoogle: (id, g) => run('UPDATE users SET google_sub = $1 WHERE id = $2', [g, id]),
     taken: async (ulc, email) => !!(await one('SELECT 1 AS x FROM users WHERE username_lc = $1 OR email = $2', [ulc, email])),
     addUser: async (u, ulc, email, pass, now, dn, key) => (await one('INSERT INTO users (username, username_lc, email, pass, created_at, display_name, search_key) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id', [u, ulc, email, pass, now, dn || '', key || ''])).id,
     missingKeys: async () => (await pool.query("SELECT id, username, display_name FROM users WHERE search_key = ''")).rows,
@@ -100,10 +105,16 @@ CREATE TABLE IF NOT EXISTS states (
     db.exec("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
   if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'search_key'))
     db.exec("ALTER TABLE users ADD COLUMN search_key TEXT NOT NULL DEFAULT ''");
+  if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'google_sub'))
+    db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub)');
   const p = sql => db.prepare(sql);
   const s = {
     userByLogin: p('SELECT * FROM users WHERE username_lc = ? OR email = ?'),
     userById: p('SELECT * FROM users WHERE id = ?'),
+    userByEmail: p('SELECT * FROM users WHERE email = ?'),
+    userByGoogle: p('SELECT * FROM users WHERE google_sub = ?'),
+    setGoogle: p('UPDATE users SET google_sub = ? WHERE id = ?'),
     taken: p('SELECT 1 FROM users WHERE username_lc = ? OR email = ?'),
     addUser: p('INSERT INTO users (username, username_lc, email, pass, created_at, display_name, search_key) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     missingKeys: p("SELECT id, username, display_name FROM users WHERE search_key = ''"),
@@ -128,6 +139,9 @@ CREATE TABLE IF NOT EXISTS states (
     kind: 'sqlite',
     userByLogin: async login => row(s.userByLogin.get(login, login)),
     userById: async id => row(s.userById.get(id)),
+    userByEmail: async e => row(s.userByEmail.get(e)),
+    userByGoogle: async g => row(s.userByGoogle.get(g)),
+    setGoogle: async (id, g) => { s.setGoogle.run(g, id); },
     taken: async (ulc, email) => !!s.taken.get(ulc, email),
     addUser: async (u, ulc, email, pass, now, dn, key) => Number(s.addUser.run(u, ulc, email, pass, now, dn || '', key || '').lastInsertRowid),
     missingKeys: async () => s.missingKeys.all(),
