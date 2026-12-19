@@ -17,3 +17,7 @@ services:
         value: "1"
       - key: ALLOWED_ORIGINS
         value: https://gire4.github.io
+      # ID de cliente OAuth do Google (Google Cloud > APIs e serviços > Credenciais).
+      # Sem ele, o botão "Continuar com o Google" não aparece.
+      - key: GOOGLE_CLIENT_ID
+        sync: false

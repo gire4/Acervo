@@ -9,6 +9,8 @@
 //                    (ex.: https://gire4.github.io). Não precisa se o site for servido por aqui.
 //   STATIC_DIR       pasta do site servida em / (padrão: a pasta acima de server/)
 //   TRUST_PROXY      "1" se o servidor roda atrás de um proxy (Render, Fly, Railway...)
+//   GOOGLE_CLIENT_ID ID de cliente OAuth do Google (Google Cloud > Credenciais). Sem ele, o
+//                    botão "Continuar com o Google" não aparece no site.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -105,7 +107,8 @@ setInterval(() => { const now = Date.now(); for (const [k, h] of hits) if (h.res
 // ---------- validação ----------
 const USER_RE = /^[a-z0-9._]{3,20}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const publicUser = u => ({ username: u.username, displayName: u.display_name || u.username, email: u.email, bio: u.bio });
+const hasPassword = u => String(u.pass).startsWith('scrypt$');
+const publicUser = u => ({ username: u.username, displayName: u.display_name || u.username, email: u.email, bio: u.bio, hasPassword: hasPassword(u), google: !!u.google_sub });
 // nome de exibição: 1 a 40 caracteres, sem símbolos que poderiam virar código na página
 const BAD_NAME = /[<>"'`&\\\u0000-\u001f\u007f]/;
 function checkName(v) {
@@ -134,6 +137,50 @@ function publicProfile(u, data) {
 
 // ---------- HTTP ----------
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+// ---------- login com o Google ----------
+// O site recebe do Google um "ID token" (JWT assinado). Aqui conferimos a assinatura com as
+// chaves públicas do Google, para quem ele foi emitido (o nosso ID de cliente) e a validade.
+const GOOGLE_IDS = (process.env.GOOGLE_CLIENT_ID || '').split(',').map(s => s.trim()).filter(Boolean);
+const GOOGLE_ISS = ['accounts.google.com', 'https://accounts.google.com'];
+let gKeys = null, gKeysExp = 0;
+export function _testGoogle(keys, ids) { gKeys = keys; gKeysExp = Infinity; GOOGLE_IDS.splice(0, GOOGLE_IDS.length, ...ids); }
+async function googleKeys(force) {
+  if (!force && gKeys && gKeysExp > Date.now()) return gKeys;
+  if (gKeysExp === Infinity) return gKeys;
+  let r;
+  try { r = await fetch('https://www.googleapis.com/oauth2/v3/certs'); } catch { r = null; }
+  if (!r || !r.ok) throw new HttpError(502, 'Não foi possível falar com o Google. Tente de novo.');
+  const j = await r.json(), m = /max-age=(\d+)/.exec(r.headers.get('cache-control') || '');
+  gKeys = Array.isArray(j.keys) ? j.keys : [];
+  gKeysExp = Date.now() + Math.min(m ? Number(m[1]) : 3600, 86400) * 1000;
+  return gKeys;
+}
+async function verifyGoogle(cred) {
+  const bad = new HttpError(401, 'O login com o Google expirou ou é inválido. Tente de novo.');
+  const parts = String(cred).split('.');
+  if (parts.length !== 3) throw bad;
+  let head, pay;
+  try { head = JSON.parse(Buffer.from(parts[0], 'base64url')); pay = JSON.parse(Buffer.from(parts[1], 'base64url')); } catch { throw bad; }
+  if (!head || head.alg !== 'RS256' || !pay) throw bad;
+  let key = (await googleKeys()).find(k => k.kid === head.kid);
+  if (!key) key = (await googleKeys(true)).find(k => k.kid === head.kid); // o Google troca as chaves de tempos em tempos
+  if (!key) throw bad;
+  let ok = false;
+  try { ok = crypto.verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]), crypto.createPublicKey({ key, format: 'jwk' }), Buffer.from(parts[2], 'base64url')); } catch { ok = false; }
+  const now = Date.now() / 1000;
+  if (!ok || !GOOGLE_ISS.includes(pay.iss) || !GOOGLE_IDS.includes(pay.aud) || !(Number(pay.exp) > now - 60) || !pay.sub) throw bad;
+  if (pay.email_verified !== true && pay.email_verified !== 'true') throw new HttpError(403, 'O e-mail dessa conta do Google ainda não foi verificado.');
+  return { sub: String(pay.sub), email: str(pay.email).trim().toLowerCase(), name: str(pay.name) };
+}
+// sugestão de @ a partir do e-mail: "Luna.Pixel+x@gmail.com" vira "luna.pixel"
+async function suggestHandle(email, name) {
+  let base = fold(email.split('@')[0].split('+')[0] || name).replace(/[^a-z0-9._]/g, '').replace(/^[._]+|[._]+$/g, '').slice(0, 16);
+  if (base.length < 3) base = (base + 'fave').slice(0, 16);
+  if (!(await db.handleTaken(base))) return base;
+  for (let i = 0; i < 30; i++) { const h = base + (Math.floor(Math.random() * 9000) + 100); if (!(await db.handleTaken(h))) return h; }
+  return '';
+}
 
 function ip(req) {
   if (TRUST_PROXY) { const f = req.headers['x-forwarded-for']; if (f) return f.split(',')[0].trim(); }
@@ -220,6 +267,54 @@ const routes = {
     return [200, { token: await newSession(user.id), user: publicUser(user), state: s ? { data: JSON.parse(s.data), updatedAt: s.updated_at } : null }];
   },
 
+  // o site pergunta o que está ligado (hoje: só o ID de cliente do Google, que é público)
+  'GET /api/config': async () => [200, { google: GOOGLE_IDS[0] || null }],
+
+  // entrar ou criar conta com o Google
+  'POST /api/google': async (req) => {
+    if (!GOOGLE_IDS.length) throw new HttpError(503, 'O login com o Google ainda não foi configurado.');
+    if (limited('google:' + ip(req), 30, 9e5)) throw new HttpError(429, 'Muitas tentativas. Aguarde alguns minutos.');
+    const b = await readJson(req);
+    const g = await verifyGoogle(str(b.credential).slice(0, 8192));
+    const loginWith = async user => {
+      const s = await db.getState(user.id);
+      return [200, { token: await newSession(user.id), user: publicUser(user), state: s ? { data: JSON.parse(s.data), updatedAt: s.updated_at } : null }];
+    };
+    let user = await db.userByGoogle(g.sub);
+    if (user) return loginWith(user);
+    // já existe conta com esse e-mail: liga o Google a ela (o Google confirmou que o e-mail é da pessoa)
+    user = g.email ? await db.userByEmail(g.email) : null;
+    if (user) {
+      if (user.google_sub) throw new HttpError(409, 'Esse e-mail já está ligado a outra conta do Google.');
+      await db.setGoogle(user.id, g.sub);
+      return loginWith(await db.userById(user.id));
+    }
+    // conta nova: primeiro a pessoa escolhe o @
+    if (!g.email) throw new HttpError(400, 'A conta do Google não informou um e-mail.');
+    const nameOk = n => n.replace(new RegExp(BAD_NAME.source, 'g'), '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (b.username === undefined) return [200, { needUsername: true, suggestion: await suggestHandle(g.email, g.name), name: nameOk(g.name), email: g.email }];
+    const username = cleanHandle(b.username);
+    if (!USER_RE.test(username)) throw new HttpError(400, 'Usuário: 3 a 20 caracteres, só letras, números, ponto e underline.');
+    const displayName = b.displayName ? checkName(b.displayName) : (nameOk(g.name) || username);
+    let id;
+    try {
+      if (await db.handleTaken(username)) throw new HttpError(409, 'Esse @ já está em uso. Escolha outro.');
+      id = await db.addUser(username, username, g.email, 'google$', Date.now(), displayName, searchKey(username, displayName));
+      await db.setGoogle(id, g.sub);
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      if (/UNIQUE|duplicate key/i.test(e.message)) throw new HttpError(409, 'Esse @ ou e-mail já está em uso.');
+      throw e;
+    }
+    let state = null;
+    if (b.state && typeof b.state === 'object' && !Array.isArray(b.state)) {
+      const now = Date.now();
+      await db.putState(id, JSON.stringify(b.state), now);
+      state = { data: b.state, updatedAt: now };
+    }
+    return [201, { token: await newSession(id), user: publicUser(await db.userById(id)), state }];
+  },
+
   'POST /api/logout': async (req) => {
     const a = await auth(req);
     if (a) await db.delSession(a.tokenHash);
@@ -275,7 +370,8 @@ const routes = {
     if (limited('pw:' + a.user.id, 8, 9e5)) throw new HttpError(429, 'Muitas tentativas. Aguarde alguns minutos.');
     const b = await readJson(req);
     const cur = str(b.current), next = str(b.next);
-    if (!(await checkPassword(cur.slice(0, 200), a.user.pass))) throw new HttpError(403, 'A senha atual está errada.');
+    // quem entrou só com o Google ainda não tem senha: pode criar uma sem a atual
+    if (hasPassword(a.user) && !(await checkPassword(cur.slice(0, 200), a.user.pass))) throw new HttpError(403, 'A senha atual está errada.');
     if (next.length < 8) throw new HttpError(400, 'A nova senha precisa ter pelo menos 8 caracteres.');
     if (next.length > 200) throw new HttpError(400, 'Senha longa demais.');
     await db.setPass(await hashPassword(next), a.user.id);
@@ -283,7 +379,7 @@ const routes = {
     return [204];
   },
 };
-const PUBLIC = new Set(['POST /api/signup', 'POST /api/login', 'POST /api/logout', 'GET /api/handle', 'GET /api/search', 'GET /api/profile']);
+const PUBLIC = new Set(['POST /api/signup', 'POST /api/login', 'POST /api/google', 'GET /api/config', 'POST /api/logout', 'GET /api/handle', 'GET /api/search', 'GET /api/profile']);
 
 // ---------- arquivos do site ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp' };
