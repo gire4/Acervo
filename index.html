@@ -943,15 +943,21 @@ st.fol.filter(k=>typeof k==='string'&&k[0]==='@').slice(0,30).forEach(k=>loadRem
    1º obras, separadas por categoria; 2º perfis de pessoas.
    Se o nome bate com obras e com pessoas, aparecem as duas seções. Começando com @, perfis vêm primeiro. */
 document.head.insertAdjacentHTML('beforeend','<style>#sr{max-height:min(72vh,640px);overflow-y:auto}#sr .srh{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);padding:10px 12px 4px}#sr .srh~.srh{border-top:1px solid var(--ln);margin-top:4px}#sr .sav{border-radius:50%;height:26px;display:grid;place-items:center;color:#15130e;font-style:normal;font-weight:700;font-size:13px;background-size:cover;background-position:center}#sr .srf{border-top:1px solid var(--ln)}</style>');
-const SCAT=['filme','serie','anime','manga','livro','jogo','hq','musica'],SPC={};let SRT=0,SFW=0;
-const sRow=x=>`<a href="#i-${x.id}" onclick="$('#q').value=''"><i style="--a:${x.a};--b:${x.z};${x.p?`background:url('${E(x.p)}') center/cover`:''}"></i><div>${E(x.t)}<br><small>${E(x.y)}${x.b&&x.c!=='filme'?' · '+E(String(x.b).split(',')[0]):''}</small></div></a>`;
+const SCAT=['filme','serie','anime','manga','livro','jogo','hq','musica'],SPC={},STC={};let SRT=0,SFW=0,STT=0;
+const sRow=x=>`<a href="#i-${x.id}" onclick="$('#q').value=''"><i style="--a:${x.a};--b:${x.z};${x.p?`background:url('${E(x.p)}') center/cover`:''}"></i><div>${E(x.t)}<br><small>${E(x.y)}${x.c==='serie'?' · Série':''}${x.b&&x.c!=='filme'&&x.b!=='Elenco não informado'?' · '+E(String(x.b).split(',')[0]):''}</small></div></a>`;
 const pRow=(href,n,h,av,tag)=>`<a href="${href}" onclick="$('#q').value=''"><i class="sav" style="--a:#d8c8fb;--b:#b5e6fb;${av?`background-image:url(${av})`:''}">${av?'':E(String(n||h||'?')[0].toUpperCase())}</i><div>${E(n)}<br><small>@${E(h)} · ${tag||(st.fol.includes(href.slice(3))?'você segue':'ver perfil')}</small></div></a>`;
 srch=function(q){const r=$('#sr'),t=q.trim();if(!t){r.style.display='none';return}
  const at=t[0]==='@',f=fold(t.replace(/^@+/,''));if(!f){r.style.display='none';return}
  /* obras: catálogo + filmes (carregados na primeira busca) */
- const sc=x=>{const tt=fold(x.t);return tt===f?0:tt.startsWith(f)?1:tt.includes(f)?2:3},by={};
+ const sc=x=>{const tt=fold(x.t);return tt===f?0:tt.startsWith(f)?1:tt.includes(f)?2:3},by={};let tmLive=0;
  if(!at){Object.values(I).forEach(x=>{if(!C[x.c])return;const ok=fold(x.t).includes(f)||(x.o&&fold(x.o).includes(f))||(x.c!=='filme'&&fold(x.b||'').includes(f));if(ok)(by[x.c]=by[x.c]||[]).push(x)});
-  if(FM){const ids=new Set((by.filme||[]).map(x=>x.id));FM.filter(m=>fold(m.t).includes(f)||(m.o&&fold(m.o).includes(f))).slice(0,12).forEach(m=>{const id=mkMovie(m);if(!ids.has(id)){ids.add(id);(by.filme=by.filme||[]).push(I[id])}})}
+  if(FM){const ids=new Set([...(by.filme||[]),...(by.serie||[])].map(x=>x.id)),put=m=>{const id=mkMovie(m),c=I[id].c;if(!ids.has(id)){ids.add(id);(by[c]=by[c]||[]).push(I[id])}};
+   FM.filter(m=>fold(m.t).includes(f)||(m.o&&fold(m.o).includes(f))).slice(0,12).forEach(put);SR.filter(m=>fold(m.t).includes(f)||(m.o&&fold(m.o).includes(f))).slice(0,8).forEach(put);
+   /* TMDB ao vivo: filmes e séries que não estão no catálogo salvo */
+   const tk=f.replace(/\s+/g,' ').slice(0,60),tc=STC[tk];
+   if(tc&&Date.now()-tc.at<300000){tc.l.forEach(put);tmLive=0}
+   else if(tk.length>=2){tmLive=1;clearTimeout(STT);STT=setTimeout(async()=>{const q2=t.replace(/^@+/,'');const[a,b]=await Promise.all(['movie','tv'].map(ty=>tmGet(`search?type=${ty}&q=${encodeURIComponent(q2)}`).then(j=>j.results.map(rowsToObj)).catch(()=>[])));
+    STC[tk]={l:[...a.slice(0,8),...b.slice(0,6)],at:Date.now()};const v=$('#q').value.trim();if(v&&fold(v.replace(/^@+/,'')).replace(/\s+/g,' ').slice(0,60)===tk)srch(v)},350)}}
   else if(!SFW){SFW=setInterval(()=>{if(!FM)return;clearInterval(SFW);SFW=0;const v=$('#q').value.trim();if(v)srch(v)},300);loadFM()}}
  const works=SCAT.filter(c=>by[c]&&by[c].length).map(c=>`<div class="srh">${C[c]}</div>`+by[c].sort((a,b)=>sc(a)-sc(b)||(b.v||0)-(a.v||0)).slice(0,c==='filme'?5:4).map(sRow).join('')).join('');
  /* perfis: os da página + os cadastrados no servidor */
@@ -963,8 +969,9 @@ srch=function(q){const r=$('#sr'),t=q.trim();if(!t){r.style.display='none';retur
  else if(k.length>=2){clearTimeout(SRT);SRT=setTimeout(async()=>{try{const r2=await api('search?q='+encodeURIComponent(k));SPC[k]={u:r2.users||[],at:Date.now()}}catch(e){SPC[k]={u:[],err:e.s>=500||!e.s?'Não foi possível buscar perfis agora: o servidor não respondeu. Tente de novo em 1 minuto.':e.message,at:Date.now()}}const v=$('#q').value.trim();if(v&&fold(v.replace(/^@+/,''))===f)srch(v)},300)}
  const people=ps.length?'<div class="srh">Perfis</div>'+ps.slice(0,6).join(''):'';
  const wait=!sv&&k.length>=2?'<div class="em" style="border:0;padding:8px 12px;font-size:13px">Procurando perfis…</div>':sv&&sv.err&&!ps.length?`<div class="srh">Perfis</div><div class="em" style="border:0;padding:8px 12px;font-size:13px;color:#ff8a80">${E(sv.err)}</div>`:'';
- const none=!works&&!people&&!(wait&&!sv)&&!(sv&&sv.err)&&FM?`<div class="em" style="border:0;padding:16px">Nenhum resultado para “${E(t)}”.</div>`:'';
- r.innerHTML=(at?people+(people?'':wait)+works:works+people+(people?'':sv&&sv.err?wait:works?'':wait))+none
+ const tmw=tmLive?'<div class="em" style="border:0;padding:8px 12px;font-size:13px">Procurando no TMDB…</div>':'';
+ const none=!works&&!people&&!tmLive&&!(wait&&!sv)&&!(sv&&sv.err)&&FM?`<div class="em" style="border:0;padding:16px">Nenhum resultado para “${E(t)}”.</div>`:'';
+ r.innerHTML=(at?people+(people?'':wait)+works:works+tmw+people+(people?'':sv&&sv.err?wait:works?'':wait))+none
   +(!at?`<div class="srf">${by.filme||FM?`<a href="#acervo-filme" onclick="FS.q=$('#q').value;FS.n=36;liveSearch();$('#q').value=''"><div>Ver todos os filmes com “${E(t)}” <span style="color:var(--ac)">em Filmes</span></div></a>`:''}<a href="#acervo" onclick="FS.q='';FS.g='';FS.y='';FS.n=36;$('#q').value=''"><div><span style="color:var(--ac)">Ver todo o catálogo</span></div></a><a href="#submit" onclick="$('#q').value=''"><div>${works?'Não achou o conteúdo?':'Não achou a obra?'} <span style="color:var(--ac)">Enviar conteúdo para análise</span></div></a></div>`:'');
  r.style.display='block'};
 if(/^#(u|m)-@/i.test(location.hash))render();
