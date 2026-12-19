@@ -56,3 +56,17 @@ test('atividade junta resenhas, registros e favoritos de todos os perfis, com cu
   assert.equal((await call('GET', '/api/avatar?u=beto')).status, 404);
   assert.equal((await call('GET', '/api/avatar?u=ninguem')).status, 404);
 });
+
+test('configuração do Pix aceita os tipos de chave e recusa formatos estranhos', async () => {
+  const { pixConfig } = await import('../server.js');
+  const base = { PIX_NAME: 'José da Silva Júnior Pereira Santos', PIX_CITY: 'São José dos Campos' };
+  assert.deepEqual(pixConfig({ ...base, PIX_KEY: '123.456.789-09' }), { k: '12345678909', n: 'Jose da Silva Junior Pere', c: 'Sao Jose dos Ca' });
+  assert.equal(pixConfig({ ...base, PIX_KEY: '(11) 99999-8888' }).k, '+5511999998888');
+  assert.equal(pixConfig({ ...base, PIX_KEY: 'Pessoa@Ex.com' }).k, 'pessoa@ex.com');
+  assert.equal(pixConfig({ ...base, PIX_KEY: '123e4567-e12b-12d1-a456-426655440000' }).k, '123e4567-e12b-12d1-a456-426655440000');
+  assert.equal(pixConfig({ ...base, PIX_KEY: 'nada disso <script>' }), null);
+  assert.equal(pixConfig({ PIX_KEY: 'pessoa@ex.com' }), null);
+  const c = await (await fetch(base0() + '/api/config')).json();
+  assert.ok('pix' in c);
+});
+const base0 = () => base;
