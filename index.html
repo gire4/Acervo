@@ -199,6 +199,16 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 .thb svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sb .thb~a#au{margin-top:0}
 @media(max-width:800px){.sb .thb{margin:0;flex:none;flex-direction:column;justify-content:center;gap:2px;font-size:11px;padding:8px 6px;border:0;width:52px}.sb .thb span{display:none}.sb .thb svg{width:20px;height:20px}}
+.fnr{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(120px,148px);gap:14px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x proximity}
+.fnw{display:flex;flex-direction:column;gap:4px;min-width:0;scroll-snap-align:start;color:var(--tx)}
+.fnc{position:relative;display:block;margin-bottom:14px}
+.fnc .cv{aspect-ratio:2/3;border-radius:10px;border:2px solid transparent;transition:border-color .15s,transform .15s}
+.fnw:hover .fnc .cv,.fnw:focus-visible .fnc .cv{border-color:var(--ac);transform:translateY(-2px)}
+.fna{position:absolute;left:8px;bottom:-14px;width:34px;height:34px;border-radius:50%;border:2px solid var(--bg);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:14px;color:#15130e;background:linear-gradient(135deg,#d8c8fb,#b5e6fb) center/cover;background-size:cover;background-position:center}
+.fnw b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fns{display:flex;align-items:center;gap:6px;color:var(--mu);font-size:12px;min-height:16px}
+.fns .stars{font-size:12px}.fns svg{width:14px;height:14px}
+.ar .aed{padding:4px 10px;font-size:12px}
 </style>
 </head>
 <body>
@@ -259,12 +269,19 @@ const act=(t,id,r)=>{st.act.unshift({u:'me',t,id,r,w:'agora'})};
 const avg=l=>{const r=Object.values(l).filter(x=>x.r);return r.length?(r.reduce((a,x)=>a+x.r,0)/r.length).toFixed(1):'—'};
 let dc='',F={c:'',s:'',f:0,o:'az',v:'grid'},T='jogo',ld=1;
 const sec=(t,b,more)=>`<h2>${t}${more||''}</h2>${b}`;
-const actRow=a=>`<div class="ar"><b>${U[a.u].n}</b> ${a.t} <a href="#i-${a.id}">${E(I[a.id].t)}</a>${a.r?`<span class="stars">${stars(a.r)}</span>`:''}<span class="mu">${a.w}</span>${a.x?`<p class="rx">“${E(a.x)}”</p>`:''}</div>`;
+const actEd=a=>{if(a.u!=='me'||!I[a.id]||!st.lib[a.id])return'';const rv=a.x?(st.rev[a.id]||[]).find(v=>v.u==='me'&&(a.k?v.k===a.k:v.t===a.x)):null;if(rv)return`<button class="btn aed" onclick="logOpen('${a.id}',{k:'${rv.k}'})">✎ Editar</button>`;return/^(assistiu|avaliou|concluiu)$/.test(a.t)&&st.lib[a.id].s==='done'?`<button class="btn aed" onclick="logOpen('${a.id}',{ed:1})">✎ Editar</button>`:''};
+const actRow=a=>`<div class="ar"><b>${U[a.u].n}</b> ${a.t} <a href="#i-${a.id}">${E(I[a.id].t)}</a>${a.r?`<span class="stars">${stars(a.r)}</span>`:''}<span class="mu">${a.w}</span>${actEd(a)}${a.x?`<p class="rx">“${E(a.x)}”</p>`:''}</div>`;
+function frNews(){const out=[],seen=new Set(),add=(u,id,r,o)=>{if(!U[u]||!I[id])return;const k=u+'|'+id;if(seen.has(k))return;seen.add(k);out.push({u,id,r:r||((U[u].lib||{})[id]||{}).r||0,o})};
+ st.fol.filter(k=>typeof k==='string'&&k[0]==='@'&&U[k]).forEach(k=>Object.entries(U[k].lib||{}).filter(([,v])=>v&&v.s!=='want').forEach(([i,v])=>add(k,i,v.r,v.d?2e12+Date.parse(v.d):1e12)));
+ out.sort((a,b)=>b.o-a.o);ACT.filter(a=>st.fol.includes(a.u)).forEach(a=>add(a.u,a.id,a.r,0));return out.slice(0,12)}
+const fnRv=(u,id)=>(st.rev[id]||[]).some(v=>v.u===u&&v.t)||ACT.some(a=>a.u===u&&a.id===id&&a.x);
+const fnCard=({u,id,r})=>{const x=U[u],av=x.pf&&x.pf.av,rv=fnRv(u,id);return`<a class="fnw" href="#i-${id}" title="${E(x.n)} · ${E(I[id].t)}"><span class="fnc">${cv(id)}<i class="fna" style="${av?`background-image:url('${E(av)}')`:''}">${av?'':E(String(x.n||'?')[0].toUpperCase())}</i></span><b>${E(x.n)}</b><span class="fns">${r?`<span class="stars">${stars(r)}</span>`:''}${rv?'<svg viewBox="0 0 16 16" aria-label="tem resenha"><path d="M3 4h10M3 8h10M3 12h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>':''}</span></a>`};
 function home(){const all=Object.keys(I).filter(i=>!dc||I[i].c===dc).sort((a,b)=>I[b].v-I[a].v),rec=Object.keys(I).filter(i=>!st.lib[i]).sort((a,b)=>I[b].v-I[a].v).slice(0,6);
 if(ld)return`<div class="grid">${'<div class="sk"></div>'.repeat(8)}</div>`;
-const fa=[...st.act,...ACT].filter(a=>a.u==='me'||st.fol.includes(a.u)).slice(0,8);
+const fa=[...st.act,...ACT].filter(a=>a.u==='me'||st.fol.includes(a.u)).slice(0,8),fn=frNews();
 return`${car()}
-${sec('O que seus amigos estão fazendo',`<div class="pn">${fa.map(actRow).join('')||'<div class="em">Siga pessoas para ver a atividade delas aqui.</div>'}</div><div class="chips" style="margin-top:12px">${Object.keys(U).filter(u=>u!=='me').map(u=>`<a class="btn ${st.fol.includes(u)?'on':''}" href="#u-${u}">${st.fol.includes(u)?'':'+ '}${U[u].n}</a>`).join('')}</div>`,'<small>Pesquise pessoas na busca acima</small>')}
+${sec('Novidades dos amigos',fn.length?`<div class="fnr">${fn.map(fnCard).join('')}</div>`:'<div class="pn"><div class="em">Siga pessoas para ver aqui o que elas têm assistido, jogado e lido.</div></div>','<small>Pesquise pessoas na busca acima</small>')}
+${sec('Atividade recente',`<div class="pn">${fa.map(actRow).join('')||'<div class="em">Nenhuma atividade ainda.</div>'}</div><div class="chips" style="margin-top:12px">${Object.keys(U).filter(u=>u!=='me').map(u=>`<a class="btn ${st.fol.includes(u)?'on':''}" href="#u-${u}">${st.fol.includes(u)?'':'+ '}${U[u].n}</a>`).join('')}</div>`)}
 ${sec('Em alta',`<div class="chips" style="margin-bottom:18px"><button class="btn ${dc?'':'on'}" onclick="dc='';render()">Tudo</button>${Object.keys(C).map(k=>`<button class="btn ${dc===k?'on':''}" onclick="dc='${k}';render()">${C[k]}</button>`).join('')}</div>${all.length?`<div class="grid">${all.slice(0,10).map(card).join('')}</div>`:'<div class="em">Nada em alta nesta categoria ainda.</div>'}`)}
 ${sec('Recomendados para você',`<div class="grid">${rec.map(card).join('')}</div>`,'<small>Com base nos seus favoritos</small>')}
 ${sec('Coleções da comunidade',`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${st.cols.filter(c=>c.o!=='me'&&c.p==='pub').map(colCard).join('')}</div>`)}
@@ -654,7 +671,7 @@ function qaUp(id){if(/^#(library|collections|i-)/.test(location.hash))return ren
 function vTog(id){const l=ent(id);if(l.s==='done'){l.s='';delete l.d;toast('Desmarcado como visto')}else{l.s='done';l.d=hoje();act('assistiu',id);toast('Marcado como visto')}tidy(id);sv();qaUp(id)}
 function fTog(id){const l=ent(id);l.f=l.f?0:1;if(l.f)act('favoritou',id);toast(l.f?'Adicionado aos favoritos':'Removido dos favoritos');tidy(id);sv();qaUp(id)}
 let LG=null;
-function logOpen(id,o){o=o||{};const x=I[id];if(!x)return;keep(id);const l=st.lib[id]||{},rv=o.k?(st.rev[id]||[]).find(r=>r.k===o.k):null;if(o.k&&!rv)return toast('Resenha não encontrada');const rd=rv&&rvDate(rv),d=rd||(/^\d{4}-\d{2}-\d{2}$/.test(l.d||'')?l.d:hoje());LG={id,k:rv?rv.k:'',r:rv?rv.r||0:l.r||0,f:l.f?1:0,back:document.activeElement};
+function logOpen(id,o){o=o||{};const x=I[id];if(!x)return;keep(id);const l=st.lib[id]||{},rv=o.k?(st.rev[id]||[]).find(r=>r.k===o.k):null;if(o.k&&!rv)return toast('Resenha não encontrada');const rd=rv&&rvDate(rv),d=rd||(/^\d{4}-\d{2}-\d{2}$/.test(l.d||'')?l.d:hoje());LG={id,k:rv?rv.k:'',ed:o.ed?1:0,r:rv?rv.r||0:l.r||0,f:l.f?1:0,back:document.activeElement};
  const m=document.createElement('div');m.className='mdl';m.id='lg';m.onclick=e=>{if(e.target===m)logClose()};
  m.innerHTML=`<div class="mbx" role="dialog" aria-modal="true" aria-labelledby="lg-t"><div class="mhd"><b>${rv?'Editar resenha':o.ed?'Editar registro':'Eu vi…'}</b><button class="mx" aria-label="Fechar" onclick="logClose()">×</button></div>
  <div class="mbd"><div class="mcv">${cv(id)}</div><div class="mfm"><h3 id="lg-t">${E(x.t)} <span class="mu">${x.y||''}</span></h3>
@@ -672,8 +689,8 @@ function logSave(){const{id,r,f,k}=LG,l=ent(id),t=$('#lg-x').value.trim(),d0=$('
  if(k){const L=st.rev[id]||[],v=L.find(x=>x.k===k);if(v){const old=v.t;st.act.forEach(a=>{if(a.u==='me'&&a.id===id&&a.x===old){a.x=t;a.r=r}});
    if(t){Object.assign(v,{t,r,d,e:1});toast('Resenha atualizada')}else{L.splice(L.indexOf(v),1);st.act=st.act.filter(a=>!(a.u==='me'&&a.id===id&&a.x===''));toast('Resenha removida. O registro continua em Vistos')}}
    sv();logClose();qaUp(id);render();return}
- if(t){(st.rev[id]=st.rev[id]||[]).unshift({u:'me',t,r,k:'me'+Date.now(),d});act('avaliou',id,r);st.act[0].x=t}else act('assistiu',id,r||0);
- sv();logClose();qaUp(id);if(/^#i-/.test(location.hash))render();toast(t?'Resenha salva':'Salvo em Vistos')}
+ if(t){const nk='me'+Date.now();(st.rev[id]=st.rev[id]||[]).unshift({u:'me',t,r,k:nk,d});act('avaliou',id,r);st.act[0].x=t;st.act[0].k=nk}else if(LG.ed){st.act.forEach(a=>{if(a.u==='me'&&a.id===id&&!a.x&&/^(assistiu|concluiu)$/.test(a.t))a.r=r||0})}else act('assistiu',id,r||0);
+ const ed=LG.ed;sv();logClose();qaUp(id);if(/^#(i-|home$|$)/.test(location.hash)||!location.hash)render();toast(t?'Resenha salva':ed?'Registro atualizado':'Salvo em Vistos')}
 const rvDate=r=>/^\d{4}-\d{2}-\d{2}$/.test(r.d||'')?r.d:/^me\d{12,}$/.test(r.k||'')?(z=>z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0'))(new Date(+r.k.slice(2))):'';
 function rvDel(id,k,b){if(!b.dataset.ok){b.dataset.ok=1;const t=b.textContent;b.textContent='Confirmar exclusão';b.classList.add('warn');setTimeout(()=>{if(document.contains(b)){delete b.dataset.ok;b.textContent=t;b.classList.remove('warn')}},4000);return}
  const L=st.rev[id]||[],i=L.findIndex(x=>x.k===k);if(i<0)return;const old=L[i].t;L.splice(i,1);st.act=st.act.filter(a=>!(a.u==='me'&&a.id===id&&a.x===old));sv();if($('#lg'))logClose();render();toast('Resenha excluída')}
