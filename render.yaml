@@ -21,3 +21,11 @@ services:
       # Sem ele, o botão "Continuar com o Google" não aparece.
       - key: GOOGLE_CLIENT_ID
         sync: false
+      # Pix que recebe os cafés da página "Me pague um café" (preencha no painel do Render).
+      # PIX_KEY: sua chave Pix. PIX_NAME: seu nome como no banco. PIX_CITY: sua cidade.
+      - key: PIX_KEY
+        sync: false
+      - key: PIX_NAME
+        sync: false
+      - key: PIX_CITY
+        sync: false

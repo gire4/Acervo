@@ -11,6 +11,10 @@
 //   TRUST_PROXY      "1" se o servidor roda atrás de um proxy (Render, Fly, Railway...)
 //   GOOGLE_CLIENT_ID ID de cliente OAuth do Google (Google Cloud > Credenciais). Sem ele, o
 //                    botão "Continuar com o Google" não aparece no site.
+//   PIX_KEY          chave Pix que recebe os cafés (CPF, CNPJ, e-mail, celular +55... ou aleatória)
+//   PIX_NAME         nome de quem recebe, como no banco (até 25 letras)
+//   PIX_CITY         cidade de quem recebe (até 15 letras). Sem as três, a página de apoio avisa
+//                    que o Pix ainda não foi configurado.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -142,6 +146,21 @@ class HttpError extends Error { constructor(status, msg) { super(msg); this.stat
 // O site recebe do Google um "ID token" (JWT assinado). Aqui conferimos a assinatura com as
 // chaves públicas do Google, para quem ele foi emitido (o nosso ID de cliente) e a validade.
 const GOOGLE_IDS = (process.env.GOOGLE_CLIENT_ID || '').split(',').map(s => s.trim()).filter(Boolean);
+// ---------- Pix do "Me pague um café" ----------
+const ascii = (v, n) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 .,-]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+export function pixConfig(env) {
+  let k = String(env.PIX_KEY || '').trim();
+  const name = ascii(env.PIX_NAME, 25), city = ascii(env.PIX_CITY, 15);
+  if (!k || !name || !city) return null;
+  if (/^[\d.\-/]+$/.test(k) && [11, 14].includes(k.replace(/\D/g, '').length)) k = k.replace(/\D/g, '');        // CPF ou CNPJ
+  else if (/^\+?[\d\s()-]+$/.test(k)) { const d = k.replace(/\D/g, ''); k = '+' + (d.startsWith('55') ? d : '55' + d); } // celular
+  else k = k.toLowerCase();
+  const ok = /^\d{11}$|^\d{14}$/.test(k) || /^\+55\d{10,11}$/.test(k) || (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(k) && k.length <= 77)
+    || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(k);
+  if (!ok) { console.error('PIX_KEY em formato não reconhecido: a página de apoio fica sem Pix.'); return null; }
+  return { k, n: name, c: city };
+}
+const PIX = pixConfig(process.env);
 const GOOGLE_ISS = ['accounts.google.com', 'https://accounts.google.com'];
 let gKeys = null, gKeysExp = 0;
 export function _testGoogle(keys, ids) { gKeys = keys; gKeysExp = Infinity; GOOGLE_IDS.splice(0, GOOGLE_IDS.length, ...ids); }
@@ -268,7 +287,7 @@ const routes = {
   },
 
   // o site pergunta o que está ligado (hoje: só o ID de cliente do Google, que é público)
-  'GET /api/config': async () => [200, { google: GOOGLE_IDS[0] || null }],
+  'GET /api/config': async () => [200, { google: GOOGLE_IDS[0] || null, pix: PIX }],
 
   // entrar ou criar conta com o Google
   'POST /api/google': async (req) => {

@@ -237,6 +237,17 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 .atp .btn{padding:5px 12px;font-size:12px}
 @media(max-width:1000px){.atg{grid-template-columns:1fr}.atsd{position:static}.atsd .atp:nth-child(n+5){display:none}.ath6{grid-template-columns:repeat(6,1fr)}}
 @media(max-width:560px){.atr{grid-template-columns:60px minmax(0,1fr);gap:12px;padding:12px}.att{font-size:16px}.atbar select{max-width:none;width:100%}.ath6{grid-template-columns:repeat(3,1fr)}}
+.cfg{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:start;max-width:980px}
+#cv-out{font-size:16px;padding:10px 12px;border-radius:9px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);width:180px;margin-top:6px}
+.cfer{color:#ff6b6b;font-size:13px;margin:6px 0 0;min-height:1em}
+.cfx{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.cfq{width:220px;height:220px;flex:none;background:#fff;border-radius:14px;padding:8px;display:grid;place-items:center}
+.cfq svg{width:100%;height:100%;display:block}
+.cfi{flex:1;min-width:220px;display:flex;flex-direction:column;gap:4px}
+.cfv{font-size:30px;font-family:'Bricolage Grotesque','Instrument Sans',sans-serif;line-height:1.1}
+#cf-code{width:100%;resize:none;font:12px/1.4 ui-monospace,monospace;padding:10px;border-radius:9px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);word-break:break-all;margin:4px 0 8px}
+.cfs{margin:12px 0 0;padding-left:18px;color:var(--mu);font-size:13px;line-height:1.6}
+@media(max-width:860px){.cfg{grid-template-columns:1fr}.cfq{margin:0 auto}}
 </style>
 </head>
 <body>
@@ -436,7 +447,39 @@ CI%=S.length;
 return`<section id="car" class="car" aria-roledescription="carrossel" aria-label="Destaques" ontouchstart="CX=event.touches[0].clientX" ontouchend="const d=event.changedTouches[0].clientX-CX;if(Math.abs(d)>40)carGo(CI+(d<0?1:-1))"><div class="tr">${S.map(([c,h],i)=>`<div class="sl hero ${c}${i===CI?' on':''}" role="group" aria-roledescription="slide" aria-label="${i+1} de ${S.length}"${i===CI?'':' inert aria-hidden="true"'}>${h}</div>`).join('')}</div><div class="cn"><button aria-label="Slide anterior" onclick="carGo(CI-1)">‹</button><div class="dots">${S.map((_,i)=>`<button aria-label="Ir para o slide ${i+1}" aria-current="${i===CI}" onclick="carGo(${i})"></button>`).join('')}</div><button aria-label="Próximo slide" onclick="carGo(CI+1)">›</button></div></section>`}
 function carGo(n,auto){const s=document.querySelectorAll('#car .sl');if(!s.length)return;CI=(n+s.length)%s.length;if(!auto)CT=Date.now();s.forEach((e,i)=>{const on=i===CI;e.classList.toggle('on',on);e.inert=!on;on?e.removeAttribute('aria-hidden'):e.setAttribute('aria-hidden','true')});document.querySelectorAll('#car .dots button').forEach((d,i)=>d.setAttribute('aria-current',i===CI))}
 setInterval(()=>{const c=document.getElementById('car');if(!c||document.hidden||c.matches(':hover')||c.querySelector(':focus-visible')||matchMedia('(prefers-reduced-motion: reduce)').matches||Date.now()-CT<6500)return;CT=Date.now();carGo(CI+1,1)},500);
-function cafeP(){const vs=[5,10,20,50];return`<h1>Me pague um café</h1><p class="mu" style="margin:8px 0 16px;max-width:60ch">O Faves é um projeto independente. Cada café ajuda a pagar servidores, APIs e muitas horas de desenvolvimento. Escolha um valor:</p><div class="vals">${vs.map(v=>`<button class="btn${CV===v?' on':''}" onclick="CV=${v};render()">R$ ${v}</button>`).join('')}</div><p><label class="mu" for="cv-out">Ou outro valor (R$)</label><br><input id="cv-out" type="number" min="1" step="1" inputmode="numeric" value="${vs.includes(CV)?'':CV}" placeholder="Ex.: 15" style="font-size:16px;padding:10px 12px;border-radius:9px;border:1px solid var(--ln);background:var(--pn);color:var(--tx);width:160px;margin-top:6px" oninput="const n=Math.round(+this.value);if(n>0){CV=n;document.querySelectorAll('.vals .btn').forEach(b=>b.classList.remove('on'));document.getElementById('cv-go').textContent='Doar R$ '+n}"></p><p style="margin-top:18px"><button id="cv-go" class="btn ac" onclick="toast('Obrigada! Pagamento simulado por enquanto: nenhum valor foi cobrado.')">Doar R$ ${CV}</button></p><p class="mu" style="font-size:13px;margin-top:10px">Pagamento simulado: ainda não há cobrança real.</p>`}
+/* ===== Me pague um café: Pix direto (BR Code do Banco Central) =====
+   A chave, o nome e a cidade vêm do servidor (PIX_KEY, PIX_NAME, PIX_CITY no Render).
+   O código segue o padrão "Pix copia e cola" e o QR Code é gerado aqui, no navegador. */
+const PX={cfg:(()=>{try{return JSON.parse(localStorage.getItem('faves_pix'))||null}catch(e){return null}})(),busy:0,got:0,err:'',qr:0};
+function pxLoad(){if(PX.busy||PX.got)return;PX.busy=1;api('config').then(c=>{const p=c&&c.pix;PX.cfg=p&&typeof p.k==='string'&&typeof p.n==='string'&&typeof p.c==='string'?{k:p.k.slice(0,77),n:p.n.slice(0,25),c:p.c.slice(0,15)}:null;try{PX.cfg?localStorage.setItem('faves_pix',JSON.stringify(PX.cfg)):localStorage.removeItem('faves_pix')}catch(e){}PX.got=1})
+ .catch(e=>{PX.err=e.message}).finally(()=>{PX.busy=0;if(/^#cafe/.test(location.hash))cfUp()})}
+function pxQrLib(){if(typeof qrcode==='function'||PX.qr)return;PX.qr=1;const sc=document.createElement('script');sc.src='vendor/qrcode.js';sc.onload=()=>cfUp();sc.onerror=()=>{PX.qr=0};document.head.appendChild(sc)}
+const pixF=(id,v)=>id+String(v.length).padStart(2,'0')+v;
+const pixCrc=s=>{let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')};
+const pixAscii=(v,n)=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9 .,\-]/g,'').replace(/\s+/g,' ').trim().slice(0,n);
+function pixCode(o){const ma=pixF('00','br.gov.bcb.pix')+pixF('01',o.key)+(o.msg?pixF('02',o.msg):'');
+ const p=pixF('00','01')+pixF('26',ma)+pixF('52','0000')+pixF('53','986')+(o.amount?pixF('54',o.amount.toFixed(2)):'')+pixF('58','BR')+pixF('59',pixAscii(o.name,25))+pixF('60',pixAscii(o.city,15))+pixF('62',pixF('05',o.txid||'***'))+'6304';
+ return p+pixCrc(p)}
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function cfVal(v){const n=Math.round(parseFloat(String(v).replace(/\./g,'').replace(',','.'))*100)/100;return n>=1&&n<=10000?n:0}
+function cfSet(v,b){const n=cfVal(v);if(!n){const e=$('#cf-er');if(e)e.textContent=String(v).trim()?'Escolha um valor entre R$ 1,00 e R$ 10.000,00.':'';return}CV=n;const e=$('#cf-er');if(e)e.textContent='';document.querySelectorAll('.vals .btn').forEach(x=>x.classList.toggle('on',x===b));if(b&&$('#cv-out'))$('#cv-out').value='';cfUp()}
+function cfCopy(b){const t=$('#cf-code');if(!t)return;const done=()=>{b.textContent='Código copiado ✓';toast('Código Pix copiado. Cole no app do seu banco.');setTimeout(()=>{if(document.contains(b))b.textContent='Copiar código Pix'},2500)};
+ (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t.value):Promise.reject()).then(done).catch(()=>{t.focus();t.select();try{document.execCommand('copy');done()}catch(e){toast('Selecione o código e copie')}})}
+function cfPay(){const P=PX.cfg;if(!P)return PX.got||PX.err?`<div class="cfx"><b>O Pix ainda não está configurado</b><p class="mu">Assim que a chave Pix for cadastrada, o QR Code aparece aqui.${PX.err?' ('+E(PX.err)+')':''}</p></div>`:`<div class="cfx"><p class="mu">Preparando o Pix…</p></div>`;
+ const code=pixCode({key:P.k,name:P.n,city:P.c,amount:CV,msg:'Cafe para o Faves'});let svg='';
+ if(typeof qrcode==='function'){try{const q=qrcode(0,'M');q.addData(code);q.make();svg=q.createSvgTag({cellSize:6,margin:3,scalable:true})}catch(e){svg=''}}else pxQrLib();
+ return`<div class="cfx"><div class="cfq" role="img" aria-label="QR Code Pix de ${brl(CV)}">${svg||'<span class="mu">Gerando QR Code…</span>'}</div>
+ <div class="cfi"><small class="mu">Você vai enviar</small><b class="cfv">${brl(CV)}</b><small class="mu">para <b>${E(P.n)}</b></small>
+ <label class="mu" for="cf-code" style="margin-top:14px;font-size:13px">Pix copia e cola</label><textarea id="cf-code" readonly rows="3" onclick="this.select()">${E(code)}</textarea>
+ <button class="btn ac" onclick="cfCopy(this)">Copiar código Pix</button>
+ <ol class="cfs"><li>Abra o app do seu banco e entre em <b>Pix</b>.</li><li>Escolha <b>Ler QR Code</b> ou <b>Pix copia e cola</b>.</li><li>Confira o nome e o valor e confirme.</li></ol></div></div>`}
+function cfUp(){const e=$('#cf-pay');if(e)e.innerHTML=cfPay()}
+function cafeP(){pxLoad();const vs=[5,10,20,50];setTimeout(()=>{if(typeof qrcode!=='function')pxQrLib()});
+ return`<h1>Me pague um café</h1><p class="mu" style="margin:8px 0 18px;max-width:62ch">O Faves é um projeto independente. Cada café ajuda a pagar servidores, APIs e muitas horas de desenvolvimento. O pagamento é por <b>Pix</b> e vai direto para a conta de quem faz o site.</p>
+ <div class="cfg"><div class="pn"><b style="display:block;margin-bottom:12px">Escolha um valor</b><div class="vals">${vs.map(v=>`<button class="btn${CV===v?' on':''}" onclick="cfSet(${v},this)">R$ ${v}</button>`).join('')}</div>
+ <p style="margin:14px 0 0"><label class="mu" for="cv-out">Ou outro valor (R$)</label><br><input id="cv-out" inputmode="decimal" autocomplete="off" value="${vs.includes(CV)?'':String(CV).replace('.',',')}" placeholder="Ex.: 15,00" oninput="cfSet(this.value,null)"></p><p id="cf-er" class="cfer" role="alert"></p>
+ <p class="mu" style="font-size:13px;margin:16px 0 0">O Faves não recebe nem guarda dados do seu banco: o pagamento acontece no app do seu banco. O site não confirma o pagamento automaticamente, mas cada café chega e é muito agradecido. ☕</p></div>
+ <div id="cf-pay" class="pn" aria-live="polite">${cfPay()}</div></div>`}
 function shopP(){return`<h1>Loja</h1><p class="mu" style="margin:8px 0 16px">Itens para decorar o seu perfil. Pagamento simulado.</p>${bal()}${[['Recursos','pk'],['Molduras de avatar','fr'],['Molduras de photocard','pf'],['Chaveiros','ch'],['Banners','bn']].map(([t,k])=>sec(t,k==='ch'?shc():shp(k))).join('')}<p style="margin-top:20px"><a class="btn ac" href="#edit">Editar meu perfil</a></p>`}
 const upc=(k,l)=>`<div class="pn" style="display:grid;gap:8px"><b>${l}</b><input type="file" accept="image/*" onchange="up2('${k}',this)"><button class="btn" onclick="st.pf.${k}=null;sv();render()">Remover imagem</button></div>`;
 function editP(){const pf=st.pf,c=pf.pc,col=pf.col||{m:'solid',c1:'#ffb938'},g2=col.c2||'#6a2cff',T={
