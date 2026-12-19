@@ -306,7 +306,7 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 </head>
 <body>
 <div id="app"><nav class="sb"><div class="logo">faves<span>.</span></div><a href="#home" data-p="home">Descobrir</a><a href="#acervo" data-p="acervo">Catálogo</a><a href="#library" data-p="library">Biblioteca</a><a href="#atividade" data-p="atividade">Atividade</a><a href="#stats" data-p="stats">Estatísticas</a><a href="#shop" data-p="shop">Loja</a><a href="#cafe" data-p="cafe">Apoiar</a><button class="thb" id="thb" onclick="thTog()"></button><a href="#login" data-p="login" id="au">Entrar</a></nav>
-<main><div class="top"><input id="q" placeholder="Pesquisar obras e pessoas…" oninput="srch(this.value)" onblur="setTimeout(()=>$('#sr').style.display='none',200)"><div id="sr"></div></div><div id="v"></div></main></div>
+<main><div class="top"><input id="q" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Pesquisar obras e pessoas…" oninput="srch(this.value)" onblur="setTimeout(()=>$('#sr').style.display='none',200)"><div id="sr"></div></div><div id="v"></div></main></div>
 <div id="toast"></div><div id="md" onclick="if(event.target===this)this.classList.remove('on')"><div class="pn" id="mb"></div></div>
 <script>
 const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -856,7 +856,7 @@ const fsk=n=>`<div class="grid">${'<div class="sk" style="height:auto;aspect-rat
 function filmesP(inner){loadFM();const Y=new Date().getFullYear(),tv=FS.t==='serie';
  const G=tv?['Drama','Comédia','Crime','Animação','Ficção científica e fantasia','Ação e aventura','Mistério','Família','Documentário','Reality','Guerra e política','Faroeste','Infantil']:['Ação','Aventura','Animação','Comédia','Drama','Terror','Suspense','Ficção científica','Fantasia','Romance','Crime','Mistério','Família','Documentário','História','Música','Guerra','Faroeste'];
  const ys=[];for(let y=Y+1;y>=1900;y--)ys.push(y);const ds=[];for(let d=Math.floor(Y/10)*10;d>=1900;d-=10)ds.push(d);
- const bar=`<div class="fbar"><input id="fq" placeholder="${tv?'Buscar série… (ex.: Breaking Bad, Dark, Sessão de Terapia)':'Buscar filme ou ator… (ex.: Interestelar, Casablanca, Tom Hanks)'}" value="${E(FS.q)}" oninput="FS.q=this.value;FS.n=36;liveSearch();fmRender()">
+ const bar=`<div class="fbar"><input id="fq" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${tv?'Buscar série… (ex.: Breaking Bad, Dark, Sessão de Terapia)':'Buscar filme ou ator… (ex.: Interestelar, Casablanca, Tom Hanks)'}" value="${E(FS.q)}" oninput="FS.q=this.value;FS.n=36;liveSearch();fmRender()">
  <select onchange="FS.y=this.value;FS.n=36;FS.tx=null;fmRender()" aria-label="Ano"><option value="">Todos os anos</option>${ds.map(d=>`<option value="${d}s" ${FS.y===d+'s'?'selected':''}>Anos ${d}</option>`).join('')}${ys.map(y=>`<option ${FS.y==String(y)?'selected':''}>${y}</option>`).join('')}</select>
  <select onchange="FS.o=this.value;FS.tx=null;fmRender()" aria-label="Ordenar"><option value="new" ${FS.o==='new'?'selected':''}>Mais novos</option><option value="old" ${FS.o==='old'?'selected':''}>Mais antigos</option><option value="az" ${FS.o==='az'?'selected':''}>A a Z</option></select></div>
  <div class="chips" style="margin-bottom:8px"><button class="btn ${FS.g?'':'on'}" onclick="FS.g='';FS.n=36;FS.tx=null;fmRender()">Todos os gêneros</button>${G.map(g=>`<button class="btn ${FS.g===g?'on':''}" onclick="FS.g=FS.g==='${g}'?'':'${g}';FS.n=36;FS.tx=null;fmRender()">${g}</button>`).join('')}</div>`;
@@ -1025,7 +1025,7 @@ let GFT=0;function gifPrev(){clearTimeout(GFT);const u=$('#gf-u').value.trim(),p
 function gifOk(k){const u=$('#gf-u').value.trim();if(!okUrl(u))return;imgSet(k,u);mClose('gf');toast('GIF aplicado. Salve para confirmar')}
 
 /* capa de obra para o photocard */
-function pcCover(){mSwap('ip','pv');mOpen('pv','Capa de uma obra',`<input class="ein" id="pv-q" placeholder="Buscar obra…" style="max-width:none" oninput="pcList()"><div class="cvl" id="pv-l"></div>`,'','lg');pcList()}
+function pcCover(){mSwap('ip','pv');mOpen('pv','Capa de uma obra',`<input class="ein" id="pv-q" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Buscar obra…" style="max-width:none" oninput="pcList()"><div class="cvl" id="pv-l"></div>`,'','lg');pcList()}
 function pcList(){const q=fold($('#pv-q').value.trim()),l=Object.values(I).filter(x=>!q||fold(x.t).includes(q)).slice(0,60);$('#pv-l').innerHTML=l.length?l.map(x=>`<button onclick="imgSet('pc',{t:'cv',id:'${x.id}'});mClose('pv');toast('Capa aplicada. Salve para confirmar')" aria-label="${E(x.t)}">${cv(x.id)}</button>`).join(''):'<p class="mu">Nenhuma obra encontrada.</p>'}
 
 /* ---------- 2. recortar e ajustar ---------- */
