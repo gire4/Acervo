@@ -95,7 +95,8 @@ test('@, nome de exibição, busca e perfil público', async () => {
   assert.equal(bad.status, 400);
   const up = await call('POST', '/api/signup', { displayName: '  Bia   Lima ', username: '@Bia.Reads', email: 'bia@ex.com', password: '12345678',
     state: { lib: { dune: { s: 'done', r: 5, f: 1 } }, coins: 999, fol: ['kai', 'noa'], sub: [{ t: 'segredo' }],
-      cols: [{ id: 'c1', n: 'Pública', p: 'pub', o: 'me', it: ['dune'] }, { id: 'c2', n: 'Secreta', p: 'priv', o: 'me', it: [] }, { id: 'c4', n: 'De outra', p: 'pub', o: 'kai', it: [] }] } });
+      cols: [{ id: 'c1', n: 'Pública', p: 'pub', o: 'me', it: ['dune'] }, { id: 'c2', n: 'Secreta', p: 'priv', o: 'me', it: [] }, { id: 'c4', n: 'De outra', p: 'pub', o: 'kai', it: [] }] ,
+      pf: { top: { filme: ['mtop'] } }, cat: [{ id: 'mtop', t: 'Filme do Top', y: '2020' }, { id: 'msolto', t: 'Filme solto', y: '2021' }] } });
   assert.equal(up.status, 201);
   assert.equal(up.body.user.username, 'bia.reads');
   assert.equal(up.body.user.displayName, 'Bia Lima');
@@ -117,6 +118,8 @@ test('@, nome de exibição, busca e perfil público', async () => {
   assert.equal(prof.displayName, 'Bia Lima');
   assert.deepEqual(prof.cols.map(c => c.n), ['Pública']);
   assert.equal(prof.following, 2);
+  assert.deepEqual(prof.cat.map(x => x.id), ['mtop']);
+  assert.deepEqual(prof.pf.top.filme, ['mtop']);
   const text = JSON.stringify(pr.body);
   for (const leak of ['bia@ex.com', 'Secreta', 'segredo', '999', 'scrypt']) assert.equal(text.includes(leak), false, leak);
   assert.equal((await call('GET', '/api/profile?u=ninguem')).status, 404);

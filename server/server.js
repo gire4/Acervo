@@ -123,7 +123,9 @@ function publicProfile(u, data) {
   const lib = obj(d.lib) || {};
   const cols = (Array.isArray(d.cols) ? d.cols : []).filter(c => obj(c) && c.o === 'me' && c.p === 'pub').slice(0, 100)
     .map(c => ({ id: str(c.id).slice(0, 40), n: str(c.n).slice(0, 80), d: str(c.d).slice(0, 300), it: (Array.isArray(c.it) ? c.it : []).map(String).slice(0, 500) }));
-  const ids = new Set([...Object.keys(lib), ...cols.flatMap(c => c.it)]);
+  const top = obj(obj(d.pf) && d.pf.top) || {};
+  const topIds = Object.values(top).flatMap(v => (Array.isArray(v) ? v.slice(0, 10) : [])).map(String);
+  const ids = new Set([...Object.keys(lib), ...cols.flatMap(c => c.it), ...topIds]);
   const cat = (Array.isArray(d.cat) ? d.cat : []).filter(x => obj(x) && ids.has(x.id)).slice(0, 2000)
     .map(x => ({ id: x.id, t: x.t, y: x.y, p: x.p, h: x.h, b: x.b, g: x.g, d: x.d }));
   return { username: u.username, displayName: u.display_name || u.username, bio: u.bio,
