@@ -248,6 +248,33 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 #cf-code{width:100%;resize:none;font:12px/1.4 ui-monospace,monospace;padding:10px;border-radius:9px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);word-break:break-all;margin:4px 0 8px}
 .cfs{margin:12px 0 0;padding-left:18px;color:var(--mu);font-size:13px;line-height:1.6}
 @media(max-width:860px){.cfg{grid-template-columns:1fr}.cfq{margin:0 auto}}
+.shead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.sysel{display:flex;flex-direction:column;gap:4px;font-size:12px}.sysel select{min-width:160px}
+.stl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stl .pn{padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.stl b{font:800 28px/1.1 'Bricolage Grotesque','Instrument Sans',sans-serif}
+.stl span{color:var(--mu);font-size:13px}
+.stl .hero{grid-column:span 2;grid-row:span 2;justify-content:center;background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 22%,var(--pn)),var(--pn))}.stl .hero b{font-size:44px;color:var(--ac)}
+.shl{margin-bottom:16px}.shl ul{margin:8px 0 0;padding-left:18px;line-height:1.8}
+.sbox{margin-bottom:16px}.sbox+.two,.two:has(>.sbox){align-items:start}.shd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:14px}.shd h3{margin:0;font-size:17px}
+.scol{display:flex;align-items:stretch;gap:6px;height:190px}
+.sc{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0;border-radius:6px;outline-offset:2px}
+.sc i{display:block;width:min(100%,34px);background:var(--ac);border-radius:4px 4px 0 0;transition:filter .15s}
+.sc:hover i,.sc:focus i{filter:brightness(1.15)}
+.sc b{font-size:12px;font-weight:700;min-height:15px}.sc b.sr{color:var(--mu);font-weight:500}
+.sc small{color:var(--mu);font-size:11px;white-space:nowrap;border-top:1px solid var(--ln);width:100%;text-align:center;padding-top:5px}
+.sbr{display:grid;grid-template-columns:minmax(90px,140px) 1fr 36px;gap:10px;align-items:center;margin:9px 0;font-size:14px;border-radius:6px}
+.sbr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sbr i{display:block;height:10px;border-radius:99px;background:var(--p2)}.sbr s{display:block;height:100%;border-radius:99px;background:var(--ac)}.sbr b{text-align:right}
+.ycw{overflow-x:auto;padding-bottom:4px}.ycal{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,11px);grid-auto-columns:11px;gap:3px}
+.ycal i{width:11px;height:11px;border-radius:3px;background:var(--p2)}.ycal i.e{visibility:hidden}
+.ycal i.l1,.ylg i.l1{background:color-mix(in srgb,var(--ac) 35%,var(--p2))}.ycal i.l2,.ylg i.l2{background:color-mix(in srgb,var(--ac) 60%,var(--p2))}.ycal i.l3,.ylg i.l3{background:color-mix(in srgb,var(--ac) 82%,var(--p2))}.ycal i.l4,.ylg i.l4{background:var(--ac)}
+.ycm{display:grid;column-gap:3px;font-size:11px;color:var(--mu);margin-top:6px;overflow:hidden}
+.ylg{display:flex;align-items:center;gap:4px;justify-content:flex-end;font-size:11px;margin-top:8px}.ylg i{width:11px;height:11px;border-radius:3px;background:var(--p2)}
+.stop{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stop a{display:flex;flex-direction:column;gap:4px;align-items:center}.stop .cv{aspect-ratio:2/3;width:100%;border-radius:8px}.stop .cv i,.stop .cv b{font-size:9px}.stop .stars{font-size:11px}
+.stbl{margin-top:12px;font-size:13px}.stbl summary{cursor:pointer;color:var(--mu)}.stbl table{margin-top:8px;border-collapse:collapse;min-width:220px}.stbl td,.stbl th{padding:4px 12px;border-bottom:1px solid var(--ln);text-align:left}
+.sttip{position:absolute;z-index:60;background:var(--tx);color:var(--bg);font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:nowrap;box-shadow:0 6px 20px #0005}
+@media(max-width:900px){.stl{grid-template-columns:repeat(3,minmax(0,1fr))}.stl .hero{grid-column:span 3;grid-row:auto}}
+@media(max-width:600px){.stl{grid-template-columns:repeat(2,1fr)}.stl .hero{grid-column:span 2}.scol{height:160px;gap:3px}.sc small{font-size:10px}.stop{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
 <body>
@@ -404,12 +431,52 @@ function cols(){return`<h1>Coleções</h1><div class="pn" style="margin:18px 0;d
 function newCol(){const n=$('#cn').value.trim();if(!n)return toast('Dê um nome à coleção');st.cols.unshift({id:'c'+Date.now(),n,d:$('#cd').value.trim(),p:$('#cp').value,o:'me',it:[]});act('criou a coleção',st.cols[0].it[0]||'zelda');st.act.shift();sv();render();toast('Coleção criada')}
 function col(id){const c=st.cols.find(x=>x.id===id)||Object.values(U).flatMap(x=>x.cols||[]).find(x=>x.id===id);if(!c)return'<div class="em">Coleção não encontrada.</div>';return`<h1 style="font-size:40px">${E(c.n)}</h1><p class="mu" style="margin:8px 0 20px">${E(c.d||'Sem descrição.')} Por ${c.o==='me'?'você':U[c.o].n}, ${c.p==='pub'?'pública':'privada'}.</p>${c.it.length?`<div class="grid">${c.it.map(i=>`<div>${card(i)}${c.o==='me'?`<button class="btn" style="margin-top:6px" onclick="unc('${c.id}','${i}')">Remover</button>`:''}</div>`).join('')}</div>`:'<div class="em">Coleção vazia. Abra uma obra e toque em “+ Coleção”.</div>'}`}
 function unc(c,i){const o=st.cols.find(x=>x.id===c);o.it=o.it.filter(x=>x!==i);sv();render();toast('Removido da coleção')}
-function stats(){const l=st.lib,ks=Object.keys(l),done=c=>ks.filter(i=>I[i].c===c&&l[i].s==='done').length,gc={};ks.filter(i=>['done','doing'].includes(l[i].s)).forEach(i=>I[i].g.forEach(g=>gc[g]=(gc[g]||0)+1));
-const gs=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,6),mx=gs.length?gs[0][1]:1,cs=Object.keys(C).map(c=>[C[c],ks.filter(i=>I[i].c===c).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]),ms=Array.from({length:12},(_,i)=>'2026-'+String(i+1).padStart(2,'0')),mc=ms.map(x=>ks.filter(i=>l[i].d===x).length),mm=Math.max(1,...mc);
-const bars=(a,m)=>a.map(([t,v])=>`<div class="bar"><span>${t}</span><i><s style="width:${v/m*100}%"></s></i><b>${v}</b></div>`).join('');
-return`<h1>Estatísticas</h1><div class="st pn" style="margin:18px 0"><div><b>${done('filme')}</b><span>filmes assistidos</span></div><div><b>${done('jogo')}</b><span>jogos concluídos</span></div><div><b>${done('livro')}</b><span>livros lidos</span></div><div><b>${done('anime')+done('serie')}</b><span>animes e séries</span></div><div><b>${avg(l)}</b><span>nota média</span></div></div>
-<div class="two"><div class="pn"><h3>Categorias favoritas</h3><div style="margin-top:10px">${cs.length?bars(cs,cs[0][1]):'<div class="em">Sem dados.</div>'}</div></div><div class="pn"><h3>Gêneros mais consumidos</h3><div style="margin-top:10px">${gs.length?bars(gs,mx):'<div class="em">Sem dados.</div>'}</div></div></div>
-<h2>Conclusões por mês, 2026</h2><div class="pn"><div class="mb">${mc.map((v,i)=>`<div style="height:${v/mm*100}%" title="${ms[i]}: ${v}"></div>`).join('')}</div><div class="mu" style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px"><span>jan</span><span>jun</span><span>dez</span></div></div>`}
+/* ===== Estatísticas: tudo filtrado por ano (ou todos os anos) ===== */
+let SY=String(new Date().getFullYear());
+const MS3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const stDay=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d:/^\d{4}-\d{2}$/.test(d||'')?d+'-15':'';
+function stTip(e,t){const b=$('#sttip');if(!b)return;if(!t){b.hidden=true;return}b.textContent=t;b.hidden=false;const r=e.currentTarget.getBoundingClientRect(),w=b.offsetWidth;b.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';b.style.top=(r.top-b.offsetHeight-8+scrollY)+'px'}
+const stTipA=t=>`onmouseenter="stTip(event,'${E(t)}')" onmouseleave="stTip(event)" onfocus="stTip(event,'${E(t)}')" onblur="stTip(event)" tabindex="0"`;
+function stats(){const l=st.lib,ks=Object.keys(l).filter(i=>I[i]),all=SY==='all',inY=d=>{const x=stDay(d);return x&&(all||x.slice(0,4)===SY)};
+ const done=ks.filter(i=>l[i].s==='done'&&inY(l[i].d)),undated=ks.filter(i=>l[i].s==='done'&&!stDay(l[i].d)).length;
+ const myRev=Object.entries(st.rev||{}).flatMap(([id,rs])=>(rs||[]).filter(r=>r&&r.u==='me'&&r.t&&I[id]).map(r=>({id,d:typeof rvDate==='function'?rvDate(r):'',r:r.r}))).filter(r=>inY(r.d));
+ const years=[...new Set([String(new Date().getFullYear()),...ks.map(i=>stDay(l[i].d).slice(0,4)).filter(Boolean),...myRev.map(r=>r.d.slice(0,4))])].sort().reverse();
+ const cnt=c=>done.filter(i=>I[i].c===c).length,rated=done.filter(i=>l[i].r),avgR=rated.length?(rated.reduce((a,i)=>a+l[i].r,0)/rated.length).toFixed(1):'—';
+ const tiles=[[done.length,'obras concluídas'],[cnt('filme'),'filmes'],[cnt('serie')+cnt('anime'),'séries e animes'],[cnt('jogo'),'jogos'],[cnt('livro')+cnt('manga')+cnt('hq'),'livros, mangás e HQs'],[avgR,'nota média'],[myRev.length,myRev.length===1?'resenha':'resenhas']];
+ /* por mês (só num ano) */
+ const mc=Array(12).fill(0);if(!all)done.forEach(i=>mc[+stDay(l[i].d).slice(5,7)-1]++);const mm=Math.max(1,...mc),best=mc.indexOf(Math.max(...mc));
+ /* por ano (todos os anos) */
+ const yc={};if(all)done.forEach(i=>{const y=stDay(l[i].d).slice(0,4);yc[y]=(yc[y]||0)+1});const ys=Object.keys(yc).sort(),ym=Math.max(1,...Object.values(yc));
+ /* notas */
+ const rc=[1,2,3,4,5].map(n=>done.filter(i=>l[i].r===n).length),rm=Math.max(1,...rc);
+ /* categorias e gêneros */
+ const cs=Object.keys(C).map(c=>[C[c],cnt(c)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]),gc={};done.forEach(i=>(I[i].g||[]).forEach(g=>gc[g]=(gc[g]||0)+1));const gs=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,8);
+ const hbar=(a,unit)=>{const m=a.length?a[0][1]:1;return a.map(([t,v])=>`<div class="sbr" ${stTipA(t+': '+v+' '+unit(v))}><span>${E(t)}</span><i><s style="width:${Math.max(2,v/m*100)}%"></s></i><b>${v}</b></div>`).join('')};
+ const obra=v=>v===1?'obra':'obras';
+ const col=(vals,labels,max,tip)=>`<div class="scol">${vals.map((v,k)=>`<div class="sc" ${stTipA(tip(k,v))}><b class="${v&&v===max?'':'sr'}">${v||''}</b><i style="height:${v?Math.max(3,v/max*100):0}%"></i><small>${labels[k]}</small></div>`).join('')}</div>`;
+ /* calendário do ano: um quadrado por dia, mais forte com mais registros */
+ let cal='';if(!all){const n=typeof logDays==='function'?logDays('me'):{},y=+SY,d0=new Date(y,0,1),pad=d0.getDay(),days=[];for(let d=new Date(y,0,1);d.getFullYear()===y;d.setDate(d.getDate()+1))days.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));
+  const tot=days.reduce((a,k)=>a+(n[k]||0),0),act=days.filter(k=>n[k]).length;
+  cal=`<section class="pn sbox"><div class="shd"><h3>Dias com registro</h3><small class="mu">${act} ${act===1?'dia':'dias'} · ${tot} ${tot===1?'registro':'registros'}</small></div><div class="ycw"><div class="ycal" role="img" aria-label="Calendário de ${SY}: ${act} dias com registro">${'<i class="e"></i>'.repeat(pad)}${days.map(k=>{const v=n[k]||0;return`<i class="l${Math.min(4,v)}" title="${k.slice(8)}/${k.slice(5,7)}: ${v} ${v===1?'registro':'registros'}"></i>`}).join('')}</div>
+  <div class="ycm" style="grid-template-columns:repeat(${Math.ceil((pad+days.length)/7)},11px)">${MS3.map((m,k)=>`<span style="grid-column:${Math.floor((pad+(new Date(y,k,1)-d0)/864e5)/7)+1}/span 4">${m}</span>`).join('')}</div></div><div class="ylg mu"><span>menos</span>${[0,1,2,3,4].map(v=>`<i class="l${v}"></i>`).join('')}<span>mais</span></div></section>`}
+ /* destaques */
+ const top=rated.slice().sort((a,b)=>l[b].r-l[a].r||(stDay(l[b].d)>stDay(l[a].d)?1:-1)).slice(0,6);
+ const hl=[];if(done.length){if(!all&&mc[best]>1&&mc.filter(v=>v===mc[best]).length===1)hl.push(`Seu mês mais ativo foi <b>${MES[best]}</b>, com ${mc[best]} ${obra(mc[best])}.`);if(cs.length)hl.push(`A categoria que você mais concluiu foi <b>${E(cs[0][0])}</b> (${cs[0][1]}).`);if(gs.length)hl.push(`Seu gênero do ${all?'acervo':'ano'} é <b>${E(gs[0][0])}</b>.`);const fives=rc[4];if(fives)hl.push(`Você deu <b>5 estrelas</b> para ${fives} ${obra(fives)}.`)}
+ const table=!all?`<details class="stbl"><summary>Ver em tabela</summary><table><thead><tr><th>Mês</th><th>Concluídas</th></tr></thead><tbody>${mc.map((v,k)=>`<tr><td>${MES[k]}</td><td>${v}</td></tr>`).join('')}</tbody></table></details>`:'';
+ return`<div class="shead"><div><h1>Estatísticas</h1><p class="mu" style="margin:-4px 0 0">${all?'Tudo o que você já concluiu no Faves.':'O seu '+SY+' em filmes, séries, jogos, livros e mais.'}</p></div>
+ <label class="sysel"><span class="mu">Período</span><select onchange="SY=this.value;render()">${years.map(y=>`<option value="${y}" ${SY===y?'selected':''}>${y}</option>`).join('')}<option value="all" ${all?'selected':''}>Todos os anos</option></select></label></div>
+ <div class="stl">${tiles.map(([v,t],k)=>`<div class="pn${k===0?' hero':''}"><b>${v}</b><span>${t}</span></div>`).join('')}</div>
+ ${done.length?`${hl.length?`<div class="pn shl"><b>Resumo ${all?'geral':'de '+SY}</b><ul>${hl.map(h=>`<li>${h}</li>`).join('')}</ul></div>`:''}
+ <section class="pn sbox"><div class="shd"><h3>${all?'Concluídas por ano':'Concluídas por mês'}</h3><small class="mu">${done.length} ${obra(done.length)}</small></div>
+ ${all?col(ys.map(y=>yc[y]),ys,ym,(k,v)=>ys[k]+': '+v+' '+obra(v)):col(mc,MS3,mm,(k,v)=>MES[k]+': '+v+' '+obra(v))}${table}</section>
+ ${cal}
+ <div class="two"><section class="pn sbox"><div class="shd"><h3>Por categoria</h3></div>${hbar(cs,obra)}</section>
+ <section class="pn sbox"><div class="shd"><h3>Gêneros mais concluídos</h3></div>${gs.length?hbar(gs,obra):'<div class="em">Sem gêneros ainda.</div>'}</section></div>
+ <div class="two"><section class="pn sbox"><div class="shd"><h3>Suas notas</h3><small class="mu">${rated.length} ${rated.length===1?'avaliada':'avaliadas'}</small></div>${rated.length?col(rc,['★1','★2','★3','★4','★5'],rm,(k,v)=>(k+1)+' '+(k?'estrelas':'estrela')+': '+v+' '+obra(v)):'<div class="em">Avalie as obras para ver a distribuição.</div>'}</section>
+ <section class="pn sbox"><div class="shd"><h3>Mais bem avaliadas</h3></div>${top.length?`<div class="stop">${top.map(i=>`<a href="#i-${i}" title="${E(I[i].t)}">${cv(i)}<span class="stars">${stars(l[i].r)}</span></a>`).join('')}</div>`:'<div class="em">Nenhuma obra avaliada neste período.</div>'}</section></div>`
+ :`<div class="pn"><div class="em">Nenhuma obra concluída ${all?'ainda':'em '+SY}. Marque obras como vistas (o ícone de olho) ou como concluídas para ver suas estatísticas.</div></div>${cal}`}
+ ${undated?`<p class="mu" style="font-size:12px;margin-top:10px">${undated} ${undated===1?'obra concluída não tem':'obras concluídas não têm'} data e não entram nos gráficos por período.</p>`:''}
+ <div id="sttip" class="sttip" role="tooltip" hidden></div>`}
 function cmp(u){const a=st.lib,b=U[u].lib,r={};Object.keys(C).forEach(c=>{const cm=Object.keys(a).filter(i=>I[i].c===c&&b[i]&&a[i].r&&b[i].r);if(cm.length){const s=cm.reduce((t,i)=>t+100-Math.abs(a[i].r-b[i].r)*25+(a[i].f&&b[i].f?12:0),0)/cm.length;r[c]=Math.min(100,Math.round(s))}});return r}
 function match(u){if(!U[u]||u==='me')return'<div class="em">Escolha um perfil para comparar.</div>';const r=cmp(u),e=Object.entries(r),t=e.length?Math.round(e.reduce((s,x)=>s+x[1],0)/e.length):0,sh=Object.keys(st.lib).filter(i=>U[u].lib[i]);
 return`<h1>Match cultural</h1><p class="mu" style="margin:8px 0 20px">Você e <a href="#u-${u}" style="color:var(--ac)">${U[u].n}</a>, calculado com favoritos e notas em comum.</p><div class="pn"><div class="dp" style="font-size:72px;font-weight:800;color:var(--ac)">${t}%</div>${e.length?e.map(([c,v])=>`<div class="bar"><span>${C[c]}</span><i><s style="width:${v}%"></s></i><b>${v}%</b></div>`).join(''):'<div class="em">Vocês ainda não têm obras em comum.</div>'}</div><h2>Em comum</h2>${sh.length?`<div class="grid">${sh.map(card).join('')}</div>`:'<div class="em">Nada em comum ainda.</div>'}<h2>Comparar com outros</h2><div class="chips">${['kai','noa','bia'].map(k=>`<a class="btn ${k===u?'on':''}" href="#m-${k}">${U[k].n}</a>`).join('')}</div>`}
