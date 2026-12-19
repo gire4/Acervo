@@ -240,7 +240,7 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 </style>
 </head>
 <body>
-<div id="app"><nav class="sb"><div class="logo">faves<span>.</span></div><a href="#home" data-p="home">Descobrir</a><a href="#library" data-p="library">Biblioteca</a><a href="#stats" data-p="stats">Estatísticas</a><a href="#shop" data-p="shop">Loja</a><a href="#cafe" data-p="cafe">Apoiar</a><button class="thb" id="thb" onclick="thTog()"></button><a href="#login" data-p="login" id="au">Entrar</a></nav>
+<div id="app"><nav class="sb"><div class="logo">faves<span>.</span></div><a href="#home" data-p="home">Descobrir</a><a href="#library" data-p="library">Biblioteca</a><a href="#atividade" data-p="atividade">Atividade</a><a href="#stats" data-p="stats">Estatísticas</a><a href="#shop" data-p="shop">Loja</a><a href="#cafe" data-p="cafe">Apoiar</a><button class="thb" id="thb" onclick="thTog()"></button><a href="#login" data-p="login" id="au">Entrar</a></nav>
 <main><div class="top"><input id="q" placeholder="Pesquisar obras e pessoas…" oninput="srch(this.value)" onblur="setTimeout(()=>$('#sr').style.display='none',200)"><div id="sr"></div></div><div id="v"></div></main></div>
 <div id="toast"></div><div id="md" onclick="if(event.target===this)this.classList.remove('on')"><div class="pn" id="mb"></div></div>
 <script>
