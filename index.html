@@ -140,6 +140,18 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 .rva{margin-left:auto;display:flex;gap:6px}.rva .btn{padding:3px 11px;font-size:13px}
 .btn.warn,.rdel.warn{color:#ff7b7b;border-color:#ff7b7b}.mft .rdel{color:#ff7b7b}
 .rlg{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--ln)}.rlg .btn{padding:4px 12px;font-size:13px}
+/* quadros do perfil: bio, números, música */
+.pfs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px;align-items:stretch}
+@media(max-width:1000px){.pfs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pfs>:last-child{grid-column:1/-1}}
+@media(max-width:640px){.pfs{grid-template-columns:minmax(0,1fr)}}
+.pfb{padding:16px;display:flex;flex-direction:column;min-width:0}
+.pfb .pfh{margin-bottom:10px;min-height:28px}
+.pfb .btn.sm{padding:3px 11px;font-size:13px}
+.pbt{margin:0;line-height:1.5;overflow-wrap:anywhere}
+.pfb .st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
+.pfb .st b{font-size:22px}
+.spf{width:100%;border:0;border-radius:12px;display:block;background:#0000}
+.tpadd.mua{margin-top:0;padding:26px 12px;flex:1}
 </style>
 </head>
 <body>
@@ -221,8 +233,8 @@ cols:['Coleções',()=>{const c=x.remote?x.cols:st.cols.filter(c=>c.o===u&&(me||
 act:['Atividade recente',()=>{const a=[...st.act,...ACT].filter(a=>a.u===u).slice(0,6);return`<div class="pn">${a.map(actRow).join('')||'<div class="em">Sem atividade recente.</div>'}</div>`}]};
 const ord=(me?st.ord:['fav','top','doing','cols','act']).filter(k=>!(me&&st.hid.includes(k)));
 return`${head(u,g)}
-<div class="ph" style="margin-top:12px"><div><h1 style="font-size:38px">${E(x.n)}</h1>${x.h?`<p class="mu" style="margin:2px 0 6px;font-weight:600">@${E(x.h)}</p>`:''}<p class="mu" style="max-width:52ch">${E(x.bio)}</p></div><div>${me?'<a class="btn ac" href="#edit">✦ Editar perfil</a> <a class="btn" href="#stats">Ver estatísticas</a>':`<button class="btn ${fl?'':'ac'}" onclick="follow('${u}')">${fl?'Seguindo':'Seguir'}</button> <a class="btn" href="#m-${u}">Match cultural</a>`}</div></div>
-<div class="st pn" style="margin-top:18px"><div><b>${ks.length}</b><span>na biblioteca</span></div><div><b>${dn}</b><span>concluídos</span></div><div><b>${avg(l)}</b><span>nota média</span></div><div><b>${x.fl}</b><span>seguidores</span></div><div><b>${me?st.fol.length:x.remote?x.fg:12}</b><span>seguindo</span></div></div>
+<div class="ph" style="margin-top:12px"><div><h1 style="font-size:38px">${E(x.n)}</h1>${x.h?`<p class="mu" style="margin:2px 0 6px;font-weight:600">@${E(x.h)}</p>`:''}</div><div>${me?'<a class="btn ac" href="#edit">✦ Editar perfil</a> <a class="btn" href="#stats">Ver estatísticas</a>':`<button class="btn ${fl?'':'ac'}" onclick="follow('${u}')">${fl?'Seguindo':'Seguir'}</button> <a class="btn" href="#m-${u}">Match cultural</a>`}</div></div>
+${pfBoxes(u,ks,dn,l,x,me)}
 <div class="pfg"><div class="pfm">${ord.map(k=>sec(S2[k][0],S2[k][1](),me?`<span><button class="btn" onclick="mv('${k}',-1)" aria-label="Subir seção">↑</button> <button class="btn" onclick="mv('${k}',1)" aria-label="Descer seção">↓</button></span>`:'')).join('')}</div><aside class="pfa">${hmBox(u)}${frBox(u)}</aside></div>`}
 /* perfil de outra pessoa (#u-@usuario): busca no servidor na primeira visita */
 const RP={};function rprof(a,f){if(!a||a[0]!=='@')return f(a);const k=a.toLowerCase();if(SES&&k==='@'+String(U.me.h||'').toLowerCase()){location.replace(f===prof?'#u-me':'#home');return''}
@@ -242,6 +254,28 @@ function frScore(k){const x=U[k];if(!x)return 0;const ml=st.lib,sh=Object.keys(x
 function frBox(u){const me=u==='me',L=me?st.fol.filter(k=>U[k]).map(k=>({k,s:frScore(k),sh:Object.keys(U[k].lib||{}).filter(i=>st.lib[i]).length})).sort((a,b)=>b.s-a.s).slice(0,5):[];
  const row=({k,sh})=>{const x=U[k],a=x.pf&&x.pf.av;return`<a class="frw" href="#u-${k}"><i class="sav" style="${a?`background-image:url('${E(a)}')`:''}">${a?'':E(String(x.n||'?')[0].toUpperCase())}</i><span class="tpt"><span>${E(x.n)}</span><small>${x.h?'@'+E(x.h)+' · ':''}${sh} ${sh===1?'obra':'obras'} em comum</small></span></a>`};
  return`<section class="pn pfx fr" aria-label="Amizades"><div class="pfh"><b>Amizades</b>${me&&L.length?`<small class="mu">mais interações</small>`:''}</div>${L.length?L.map(row).join(''):`<p class="mu" style="margin:4px 0 0">${me?'Siga pessoas para ver aqui as amizades com quem você mais interage. Use a busca para encontrar perfis.':'As amizades deste perfil não são públicas.'}</p>`}</section>`}
+/* ===== quadros do perfil: bio, números e música (Spotify) ===== */
+const MUT={track:'Música',album:'Álbum',playlist:'Playlist',episode:'Episódio'};
+function spParse(v){v=String(v||'').trim();const m=v.match(/^(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]{22})(?:[/?#].*)?$/i)||v.match(/^spotify:(track|album|playlist|episode):([A-Za-z0-9]{22})$/i);return m?{t:m[1].toLowerCase(),id:m[2]}:null}
+const okMu=m=>m&&typeof m==='object'&&MUT[m.t]&&/^[A-Za-z0-9]{22}$/.test(m.id||'')?{t:m.t,id:m.id}:null;
+const spFrame=(m,h)=>`<iframe class="spf" title="Prévia no Spotify" src="https://open.spotify.com/embed/${m.t}/${m.id}?utm_source=generator&theme=0" height="${h||152}" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+function pfBoxes(u,ks,dn,l,x,me){const mu=okMu(PF(u).mu);
+ const bio=`<section class="pn pfb"><div class="pfh"><b>Bio</b>${me?`<button class="btn sm" onclick="bioOpen()" aria-label="Editar bio">✎</button>`:''}</div>${x.bio?`<p class="pbt">${E(x.bio)}</p>`:`<p class="mu pbt">${me?'Conte um pouco sobre seus gostos.':'Sem bio por enquanto.'}</p>`}</section>`;
+ const nums=`<section class="pn pfb"><div class="pfh"><b>Números</b></div><div class="st"><div><b>${ks.length}</b><span>na biblioteca</span></div><div><b>${dn}</b><span>concluídos</span></div><div><b>${avg(l)}</b><span>nota média</span></div><div><b>${x.fl}</b><span>seguidores</span></div><div><b>${me?st.fol.length:x.remote?x.fg:12}</b><span>seguindo</span></div></div></section>`;
+ const mus=`<section class="pn pfb"><div class="pfh"><b>${mu&&mu.t!=='track'?MUT[mu.t]+' favorit'+(mu.t==='playlist'?'a':'o'):'Música favorita'}</b>${me&&mu?`<button class="btn sm" onclick="muOpen()">Trocar</button>`:''}</div>${mu?spFrame(mu):me?`<button class="tpadd mua" onclick="muOpen()"><b>+</b> Escolher música do Spotify</button>`:'<p class="mu pbt">Nenhuma música escolhida.</p>'}</section>`;
+ return`<div class="pfs">${bio}${nums}${mus}</div>`}
+function bioOpen(){mOpen('bio','Editar bio',`<label class="mdt" style="display:block"><textarea id="bio-x" maxlength="160" rows="4" style="width:100%;box-sizing:border-box" placeholder="Fale um pouco sobre seus gostos" oninput="$('#bio-n').textContent=this.value.length+' de 160'">${E(U.me.bio||'')}</textarea></label><small class="mu" id="bio-n">${(U.me.bio||'').length} de 160</small>`,
+ `<button class="btn" onclick="mClose('bio')">Cancelar</button><button class="btn ac" onclick="bioSave()">Salvar</button>`,'sm');const t=$('#bio-x');t.focus();t.setSelectionRange(t.value.length,t.value.length)}
+async function bioSave(){const v=$('#bio-x').value.replace(/\s+/g,' ').trim().slice(0,160);mClose('bio');U.me.bio=v;render();if(typeof setBio==='function')await setBio(v)}
+let MU=null;
+function muOpen(){MU=okMu(st.pf.mu);mOpen('mu','Música do perfil',`<p class="mu" style="margin:0 0 12px">No Spotify, abra a música (ou álbum, playlist), toque em <b>Compartilhar → Copiar link</b> e cole aqui. Ela aparece no seu perfil com uma prévia que dá para tocar.</p>
+ <input id="mu-q" type="url" aria-label="Link do Spotify" placeholder="https://open.spotify.com/track/…" value="${MU?`https://open.spotify.com/${MU.t}/${MU.id}`:''}" oninput="muIn(this.value)" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:#0e0e11;color:var(--tx);font:inherit">
+ <p class="mu" id="mu-e" style="margin:8px 0 0;min-height:1.3em"></p><div id="mu-p" style="margin-top:6px">${MU?spFrame(MU):''}</div>`,
+ `${st.pf.mu?`<button class="lft rdel" onclick="muSave(1)">Tirar música</button>`:''}<button class="btn" onclick="mClose('mu')">Cancelar</button><button class="btn ac" id="mu-ok" onclick="muSave()" ${MU?'':'disabled'}>Salvar</button>`,'md');$('#mu-q').focus()}
+function muIn(v){const m=spParse(v),e=$('#mu-e'),ok=$('#mu-ok');if(!v.trim()){MU=null;e.textContent='';$('#mu-p').innerHTML='';ok.disabled=true;return}
+ if(!m){MU=null;e.textContent='Esse link não parece ser do Spotify. Use um link de música, álbum, playlist ou episódio.';e.style.color='#ff7b7b';$('#mu-p').innerHTML='';ok.disabled=true;return}
+ if(!MU||MU.id!==m.id){MU=m;$('#mu-p').innerHTML=spFrame(m)}e.textContent={track:'Música encontrada',album:'Álbum encontrado',playlist:'Playlist encontrada',episode:'Episódio encontrado'}[m.t]+' no Spotify. Confira a prévia abaixo.';e.style.color='';ok.disabled=false}
+function muSave(off){if(off)delete st.pf.mu;else if(MU)st.pf.mu={t:MU.t,id:MU.id};else return;mClose('mu');sv();render();toast(off?'Música removida do perfil':HOLD?'Música escolhida. Salve para confirmar':'Música salva no perfil')}
 function mv(k,d){const o=st.ord,i=o.indexOf(k),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];sv();render();toast('Seção movida')}
 function follow(u){const i=st.fol.indexOf(u);i<0?st.fol.push(u):st.fol.splice(i,1);sv();render();toast(i<0?'Seguindo '+U[u].n:'Você deixou de seguir')}
 function item(id){const x=I[id];if(!x)return'<div class="em">Conteúdo não encontrado.</div>';const l=st.lib[id],fav=Object.keys(U).filter(u=>u!=='me'&&U[u].lib[id]&&U[u].lib[id].f),n=Math.round(x.v*1000-1100+x.y%90),
@@ -623,7 +657,7 @@ function remoteUser(p){const h=clean(p.username,20).replace(/[^a-z0-9._]/gi,'').
  Object.entries(p.lib&&typeof p.lib==='object'?p.lib:{}).forEach(([i,v])=>{const id=rid(i);if(id&&v&&S[v.s])lib[id]={s:v.s,r:Math.max(0,Math.min(5,v.r|0)),f:v.f?1:0,...(/^\d{4}-\d{2}-\d{2}$/.test(v.d||'')?{d:v.d}:{})}});
  const cols=(Array.isArray(p.cols)?p.cols:[]).map((c,j)=>({id:k+':'+(clean(c.id,30).replace(/[^a-z0-9]/gi,'')||'c'+j),n:clean(c.n,80),d:clean(c.d,300),p:'pub',o:k,it:(Array.isArray(c.it)?c.it:[]).map(rid).filter(Boolean)}));
  const q=p.pf&&typeof p.pf==='object'?p.pf:{},pc=q.pc&&typeof q.pc==='object'?q.pc:null,im=pc&&pc.img,c1=q.col&&okHex(q.col.c1),c2=q.col&&okHex(q.col.c2);
- const pf={fr:okId(q.fr)||'fr0',bn:BN[q.bn]?q.bn:'bn0',av:okImg(q.av),bi:okImg(q.bi),ch:(Array.isArray(q.ch)?q.ch:[]).filter(id=>CH.some(x=>x[0]===id)).slice(0,2),
+ const pf={fr:okId(q.fr)||'fr0',bn:BN[q.bn]?q.bn:'bn0',av:okImg(q.av),bi:okImg(q.bi),ch:(Array.isArray(q.ch)?q.ch:[]).filter(id=>CH.some(x=>x[0]===id)).slice(0,2),mu:okMu(q.mu)||undefined,
   top:q.top&&typeof q.top==='object'?Object.fromEntries(['jogo','filme','anime','livro'].map(c=>[c,(Array.isArray(q.top[c])?q.top[c]:[]).map(rid).filter(i=>i&&I[i].c===c).slice(0,5)])):undefined,
   col:c1?{m:q.col.m==='grad'&&c2?'grad':'solid',c1,c2:c2||c1}:undefined,
   pc:pc?{on:pc.on?1:0,fr:okId(pc.fr)||'pf0',cap:String(pc.cap||'').slice(0,24),img:im&&im.t==='cv'&&I[im.id]?{t:'cv',id:im.id}:im&&okImg(im.d)?{t:'up',d:okImg(im.d)}:null}:{on:0}};
@@ -837,6 +871,7 @@ function editP(){if(!SES){location.hash='login';return''}const p=st.pf,c=p.pc,o=
  ${tile('',"clOpen('pf')",`<div class="tpc">${pcHtml(Object.assign({},c,{cap:''}),c.fr)}</div><small>${(SH.pf.find(x=>x[0]===(c.fr||'pf0'))||[,'Moldura'])[1]}</small>`,'Alterar moldura do photocard')}</div>
  <div style="display:grid;gap:12px;margin-top:12px"><label class="mu" style="font-size:13px">Legenda<br><input class="ein" maxlength="24" value="${E(c.cap||'')}" oninput="st.pf.pc.cap=this.value;sv();pvUp()" onchange="render()"></label>
  <button class="tgl" role="switch" aria-checked="${!!c.on}" onclick="st.pf.pc.on=st.pf.pc.on?0:1;sv();render()"><i></i>Pendurar o photocard no perfil</button></div></section>
+ <section class="eds"><h3>Música do perfil</h3><div class="etr">${tile('',"muOpen()",okMu(p.mu)?`<div class="none">♪</div><small>${MUT[p.mu.t]} do Spotify</small>`:'<div class="none">+</div><small>Nenhuma música</small>','Escolher música do perfil')}</div></section>
  <section class="eds"><h3>Chaveiros</h3><div class="etr">${tile('',"clOpen('ch')",chs.length?`<div class="tck">${chs.map(x=>`<div class="ck" style="--cb:${x[4]}">${x[3]}</div>`).join('')}</div><small>${chs.map(x=>x[1]).join(' e ')}</small>`:'<div class="none">+</div><small>Nenhum chaveiro</small>','Escolher chaveiros')}</div></section>`;
  const ly=`<section class="eds"><h3>Layout do perfil</h3><p class="mu">Arraste pelo ⠿ para mudar a ordem das seções. No teclado, foque no ⠿ e use as setas. Desligue o que não quiser mostrar.</p><ul class="lyl">${st.ord.map(k=>{const off=st.hid.includes(k);return`<li class="lyi${off?' off':''}" data-k="${k}"><button class="lyh" onpointerdown="lyDown(event)" onkeydown="lyKey(event,'${k}')" aria-label="Mover ${SEC[k][0]}. Use as setas para cima e para baixo">${EIC.grip}</button><div><b>${SEC[k][0]}</b><small>${SEC[k][1]}</small></div><button class="tgl" role="switch" aria-checked="${!off}" aria-label="Mostrar ${SEC[k][0]}" onclick="hd('${k}')"><i></i></button></li>`}).join('')}</ul></section>`;
  const d=dirty();
