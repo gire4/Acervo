@@ -114,6 +114,29 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 .tpi.on .tg{background:var(--ac);color:#15130e;border-color:var(--ac)}
 .tpi:disabled{opacity:.4;cursor:not-allowed}
 .tpr .em{padding:22px 10px}
+/* coluna fixa do perfil */
+.pfg{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+.pfa{position:sticky;top:20px;display:grid;gap:16px;margin-top:40px}
+@media(max-width:1000px){.pfg{grid-template-columns:minmax(0,1fr)}.pfa{position:static;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:24px}}
+.pfx{padding:16px}
+.pfh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.pfh>b{font:800 17px 'Bricolage Grotesque',sans-serif}
+.hmn{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mu)}
+.hmn span{min-width:96px;text-align:center;text-transform:capitalize}
+.hmn button{width:26px;height:26px;border-radius:8px;border:1px solid var(--ln);background:none;color:var(--tx);cursor:pointer;font:inherit;line-height:1;padding:0}
+.hmn button:disabled{opacity:.3;cursor:default}
+.hmg{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.hmg em{font-style:normal;font-size:11px;color:var(--mu);text-align:center}
+.hd{aspect-ratio:1;border-radius:6px;background:#ffffff14;display:block}
+.hd.hx{background:none}
+.hd.l1{background:color-mix(in srgb,var(--ac) 45%,transparent)}
+.hd.l2{background:color-mix(in srgb,var(--ac) 72%,transparent)}
+.hd.l3{background:var(--ac)}
+.hd.hj{outline:2px solid var(--tx);outline-offset:1px}
+.hmt{margin:12px 0 0;font-size:13px}.hmt b{color:var(--tx)}
+.frw{display:flex;align-items:center;gap:10px;padding:7px 6px;border-radius:10px}
+.frw:hover{background:#ffffff0d}
+.frw .sav{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;color:#15130e;background:linear-gradient(135deg,#d8c8fb,#b5e6fb) center/cover;background-size:cover}
 </style>
 </head>
 <body>
@@ -197,11 +220,25 @@ const ord=(me?st.ord:['fav','top','doing','cols','act']).filter(k=>!(me&&st.hid.
 return`${head(u,g)}
 <div class="ph" style="margin-top:12px"><div><h1 style="font-size:38px">${E(x.n)}</h1>${x.h?`<p class="mu" style="margin:2px 0 6px;font-weight:600">@${E(x.h)}</p>`:''}<p class="mu" style="max-width:52ch">${E(x.bio)}</p></div><div>${me?'<a class="btn ac" href="#edit">✦ Editar perfil</a> <a class="btn" href="#stats">Ver estatísticas</a>':`<button class="btn ${fl?'':'ac'}" onclick="follow('${u}')">${fl?'Seguindo':'Seguir'}</button> <a class="btn" href="#m-${u}">Match cultural</a>`}</div></div>
 <div class="st pn" style="margin-top:18px"><div><b>${ks.length}</b><span>na biblioteca</span></div><div><b>${dn}</b><span>concluídos</span></div><div><b>${avg(l)}</b><span>nota média</span></div><div><b>${x.fl}</b><span>seguidores</span></div><div><b>${me?st.fol.length:x.remote?x.fg:12}</b><span>seguindo</span></div></div>
-${ord.map(k=>sec(S2[k][0],S2[k][1](),me?`<span><button class="btn" onclick="mv('${k}',-1)" aria-label="Subir seção">↑</button> <button class="btn" onclick="mv('${k}',1)" aria-label="Descer seção">↓</button></span>`:'')).join('')}`}
+<div class="pfg"><div class="pfm">${ord.map(k=>sec(S2[k][0],S2[k][1](),me?`<span><button class="btn" onclick="mv('${k}',-1)" aria-label="Subir seção">↑</button> <button class="btn" onclick="mv('${k}',1)" aria-label="Descer seção">↓</button></span>`:'')).join('')}</div><aside class="pfa">${hmBox(u)}${frBox(u)}</aside></div>`}
 /* perfil de outra pessoa (#u-@usuario): busca no servidor na primeira visita */
 const RP={};function rprof(a,f){if(!a||a[0]!=='@')return f(a);const k=a.toLowerCase();if(SES&&k==='@'+String(U.me.h||'').toLowerCase()){location.replace(f===prof?'#u-me':'#home');return''}
  if(RP[k]&&RP[k].err)return`<div class="em">${E(RP[k].err)}</div>`;if(U[k]&&RP[k]&&RP[k].ok)return f(k);
  if(typeof loadRemote==='function')loadRemote(k);return U[k]?f(k):'<div class="em">Carregando perfil…</div>'}
+/* ===== coluna fixa do perfil: calendário de registros do mês + amizades com mais interação ===== */
+let HM=0;
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function logDays(u){const l=U[u].lib||{},n={},add=d=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d||''))n[d]=(n[d]||0)+1};Object.values(l).forEach(x=>add(x&&x.d));
+ if(u==='me')Object.values(st.rev||{}).forEach(rs=>(rs||[]).forEach(r=>{const t=r&&r.u==='me'&&/^me\d{12,}$/.test(r.k||'')?+r.k.slice(2):0;if(t){const z=new Date(t);add(z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0'))}}));return n}
+function hmBox(u){const n=logDays(u),now=new Date(),m=new Date(now.getFullYear(),now.getMonth()+HM,1),y=m.getFullYear(),mo=m.getMonth(),dd=new Date(y,mo+1,0).getDate(),pad=m.getDay(),key=d=>y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),hj=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ let tot=0,dias=0;const cells=Array.from({length:dd},(_,i)=>{const k=key(i+1),c=n[k]||0;if(c){tot+=c;dias++}const lv=c>=3?3:c;return`<i class="hd l${lv}${k===hj?' hj':''}" title="${i+1} de ${MES[mo]}: ${c?c+(c>1?' registros':' registro'):'nenhum registro'}"></i>`});
+ return`<section class="pn pfx hm" aria-label="Registros do mês"><div class="pfh"><b>Atividade</b><span class="hmn"><button onclick="HM--;render()" aria-label="Mês anterior">‹</button><span>${MES[mo]} ${y}</span><button onclick="HM++;render()" aria-label="Próximo mês" ${HM>=0?'disabled':''}>›</button></span></div>
+ <div class="hmg">${['D','S','T','Q','Q','S','S'].map(d=>`<em>${d}</em>`).join('')}${'<i class="hd hx"></i>'.repeat(pad)}${cells.join('')}</div>
+ <p class="mu hmt">${dias?`<b>${dias}</b> ${dias>1?'dias':'dia'} com registro · <b>${tot}</b> ${tot>1?'registros':'registro'}`:'Nenhum registro neste mês.'}</p></section>`}
+function frScore(k){const x=U[k];if(!x)return 0;const ml=st.lib,sh=Object.keys(x.lib||{}).filter(i=>ml[i]).length,ac=[...st.act,...ACT].filter(a=>a.u===k).length,rv=Object.values(st.rev||{}).flat().filter(r=>r&&r.u===k).length;return sh*2+ac+rv}
+function frBox(u){const me=u==='me',L=me?st.fol.filter(k=>U[k]).map(k=>({k,s:frScore(k),sh:Object.keys(U[k].lib||{}).filter(i=>st.lib[i]).length})).sort((a,b)=>b.s-a.s).slice(0,5):[];
+ const row=({k,sh})=>{const x=U[k],a=x.pf&&x.pf.av;return`<a class="frw" href="#u-${k}"><i class="sav" style="${a?`background-image:url('${E(a)}')`:''}">${a?'':E(String(x.n||'?')[0].toUpperCase())}</i><span class="tpt"><span>${E(x.n)}</span><small>${x.h?'@'+E(x.h)+' · ':''}${sh} ${sh===1?'obra':'obras'} em comum</small></span></a>`};
+ return`<section class="pn pfx fr" aria-label="Amizades"><div class="pfh"><b>Amizades</b>${me&&L.length?`<small class="mu">mais interações</small>`:''}</div>${L.length?L.map(row).join(''):`<p class="mu" style="margin:4px 0 0">${me?'Siga pessoas para ver aqui as amizades com quem você mais interage. Use a busca para encontrar perfis.':'As amizades deste perfil não são públicas.'}</p>`}</section>`}
 function mv(k,d){const o=st.ord,i=o.indexOf(k),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];sv();render();toast('Seção movida')}
 function follow(u){const i=st.fol.indexOf(u);i<0?st.fol.push(u):st.fol.splice(i,1);sv();render();toast(i<0?'Seguindo '+U[u].n:'Você deixou de seguir')}
 function item(id){const x=I[id];if(!x)return'<div class="em">Conteúdo não encontrado.</div>';const l=st.lib[id],fav=Object.keys(U).filter(u=>u!=='me'&&U[u].lib[id]&&U[u].lib[id].f),n=Math.round(x.v*1000-1100+x.y%90),
@@ -574,7 +611,7 @@ function remoteUser(p){const h=clean(p.username,20).replace(/[^a-z0-9._]/gi,'').
  (Array.isArray(p.cat)?p.cat:[]).forEach(x=>{try{if(!x||typeof x.t!=='string')return;if(I[x.id]&&!I[x.id].ext){map[x.id]=x.id;return}
   map[x.id]=mkMovie({h:typeof x.h==='string'?clean(x.h):'',t:clean(x.t),y:clean(x.y,10),p:typeof x.p==='string'&&/^https:\/\/[^\s'"()<>\\]+$/.test(x.p)?x.p:'',c:typeof x.b==='string'?[clean(x.b,300)]:[],g:Array.isArray(x.g)?x.g.map(g=>clean(g,40)).slice(0,6):[],d:clean(x.d,3000)})}catch(e){}});
  const rid=i=>map[i]&&I[map[i]]?map[i]:I[i]&&!I[i].ext?i:null,lib={};
- Object.entries(p.lib&&typeof p.lib==='object'?p.lib:{}).forEach(([i,v])=>{const id=rid(i);if(id&&v&&S[v.s])lib[id]={s:v.s,r:Math.max(0,Math.min(5,v.r|0)),f:v.f?1:0}});
+ Object.entries(p.lib&&typeof p.lib==='object'?p.lib:{}).forEach(([i,v])=>{const id=rid(i);if(id&&v&&S[v.s])lib[id]={s:v.s,r:Math.max(0,Math.min(5,v.r|0)),f:v.f?1:0,...(/^\d{4}-\d{2}-\d{2}$/.test(v.d||'')?{d:v.d}:{})}});
  const cols=(Array.isArray(p.cols)?p.cols:[]).map((c,j)=>({id:k+':'+(clean(c.id,30).replace(/[^a-z0-9]/gi,'')||'c'+j),n:clean(c.n,80),d:clean(c.d,300),p:'pub',o:k,it:(Array.isArray(c.it)?c.it:[]).map(rid).filter(Boolean)}));
  const q=p.pf&&typeof p.pf==='object'?p.pf:{},pc=q.pc&&typeof q.pc==='object'?q.pc:null,im=pc&&pc.img,c1=q.col&&okHex(q.col.c1),c2=q.col&&okHex(q.col.c2);
  const pf={fr:okId(q.fr)||'fr0',bn:BN[q.bn]?q.bn:'bn0',av:okImg(q.av),bi:okImg(q.bi),ch:(Array.isArray(q.ch)?q.ch:[]).filter(id=>CH.some(x=>x[0]===id)).slice(0,2),
