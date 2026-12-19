@@ -289,6 +289,19 @@ select,input:not(.top input),textarea{background:var(--pn);border:1px solid var(
 .cmx{margin-left:auto;background:none;border:0;color:var(--mu);font:500 12px inherit;font-family:inherit;cursor:pointer}.cmx:hover{color:#ff6b6b}
 .atlk{text-decoration:none}
 @media(max-width:600px){.rvo{grid-template-columns:1fr;gap:12px}.rvo .rvc{width:96px}.rvo .att{font-size:19px!important}}
+.hra{padding-top:6px;padding-bottom:6px}
+.hr{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--ln)}.hr:last-child{border-bottom:0}
+.hra-av .fna{position:static;width:34px;height:34px;border-width:0;font-size:13px}
+.hrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:34px}
+.hrn{font-weight:700;color:var(--tx)}.hrn:hover{text-decoration:underline}
+.hrt{color:var(--ac)}
+.hrw{margin-left:auto;font-size:12px;white-space:nowrap}
+.hrh{font-size:11px;font-weight:600;color:var(--ac);border:1px solid var(--ac);border-radius:99px;padding:1px 8px}
+.hrc{display:inline-flex;align-items:center;gap:4px;font:600 12px inherit;font-family:inherit;color:var(--mu);background:none;border:1px solid var(--ln);border-radius:99px;padding:3px 10px;cursor:pointer;text-decoration:none}
+.hrc.on{color:#ff5c8a;border-color:#ff5c8a55}.hrc:hover{color:var(--tx)}
+.hr .rx{margin:4px 0 0}
+.hr .aed{padding:3px 10px;font-size:12px}
+@media(max-width:600px){.hrw{margin-left:0}}
 </style>
 </head>
 <body>
@@ -361,7 +374,7 @@ if(ld)return`<div class="grid">${'<div class="sk"></div>'.repeat(8)}</div>`;
 const fa=[...st.act,...ACT].filter(a=>a.u==='me'||st.fol.includes(a.u)).slice(0,8),fn=frNews();
 return`${car()}
 ${sec('Novidades dos amigos',fn.length?`<div class="fnr">${fn.map(fnCard).join('')}</div>`:'<div class="pn"><div class="em">Siga pessoas para ver aqui o que elas têm assistido, jogado e lido.</div></div>','<small>Pesquise pessoas na busca acima</small>')}
-${sec('Atividade recente',`<div class="pn">${fa.map(actRow).join('')||'<div class="em">Nenhuma atividade ainda.</div>'}</div><div class="chips" style="margin-top:12px">${Object.keys(U).filter(u=>u!=='me').map(u=>`<a class="btn ${st.fol.includes(u)?'on':''}" href="#u-${u}">${st.fol.includes(u)?'':'+ '}${U[u].n}</a>`).join('')}</div>`,'<a class="atvl" href="#atividade" target="_blank" rel="noopener">Ver toda a atividade ↗</a>')}
+${sec('Atividade recente',`<div class="pn hra">${typeof homeAct==='function'?homeAct():fa.map(actRow).join('')||'<div class="em">Nenhuma atividade ainda.</div>'}</div>`,'<a class="atvl" href="#atividade" target="_blank" rel="noopener">Ver toda a atividade ↗</a>')}
 ${sec('Em alta',`<div class="chips" style="margin-bottom:18px"><button class="btn ${dc?'':'on'}" onclick="dc='';render()">Tudo</button>${Object.keys(C).map(k=>`<button class="btn ${dc===k?'on':''}" onclick="dc='${k}';render()">${C[k]}</button>`).join('')}</div>${all.length?`<div class="grid">${all.slice(0,10).map(card).join('')}</div>`:'<div class="em">Nada em alta nesta categoria ainda.</div>'}`)}
 ${sec('Recomendados para você',`<div class="grid">${rec.map(card).join('')}</div>`,'<small>Com base nos seus favoritos</small>')}
 ${sec('Coleções da comunidade',`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${st.cols.filter(c=>c.o!=='me'&&c.p==='pub').map(colCard).join('')}</div>`)}
@@ -1191,7 +1204,7 @@ function atvLoad(force){if(FD.busy||(!force&&FD.data&&Date.now()-FD.got<60000))r
   const ev=(Array.isArray(d.events)?d.events:[]).map(e=>{const id=rid(e&&e.id),u=String(e&&e.u||'').toLowerCase();if(!id||!us[u]||!/^(review|log|fav)$/.test(e.t))return null;
    return{t:e.t,id,u,ts:+e.ts||0,r:Math.max(0,Math.min(5,e.r|0)),x:typeof e.x==='string'?e.x.slice(0,1500):'',k:typeof e.k==='string'?e.k.slice(0,80):'',d:/^\d{4}-\d{2}-\d{2}$/.test(e.d||'')?e.d:'',e:e.e?1:0,n:Math.max(0,e.n|0),c:Math.max(0,e.c|0)}}).filter(Boolean);
   FD.data={ev,us};FD.got=Date.now();FD.lk0={...(st.lk||{})}})
- .catch(e=>{FD.err=e.message||'Não foi possível carregar a atividade.'}).finally(()=>{FD.busy=0;if(/^#(atividade|i-)/.test(location.hash))render()})}
+ .catch(e=>{FD.err=e.message||'Não foi possível carregar a atividade.'}).finally(()=>{FD.busy=0;if(/^#(atividade|i-|home$)/.test(location.hash)||!location.hash)render()})}
 const atvAgo=ts=>{const s=(Date.now()-ts)/1000;if(s<60)return'agora';if(s<3600)return'há '+Math.floor(s/60)+' min';if(s<86400)return'há '+Math.floor(s/3600)+' h';const d=Math.floor(s/86400);if(d<2)return'ontem';if(d<30)return'há '+d+' dias';const z=new Date(ts);return String(z.getDate()).padStart(2,'0')+'/'+String(z.getMonth()+1).padStart(2,'0')+'/'+z.getFullYear()};
 const atvMe=()=>SES?String(SES).toLowerCase():'';
 const atvLikes=e=>{const k='@'+e.u+':'+e.k;st.lk=st.lk||{};return e.n+(st.lk[k]?1:0)-(FD.lk0[k]?1:0)};
@@ -1266,6 +1279,25 @@ function rvP(a){rvLoad(a);const R=RVP[a]||{},back=`<p style="margin:0 0 14px"><a
 /* avaliações reais de outras pessoas na página da obra (vêm da Atividade) */
 function rvReal(id){if(typeof atvLoad!=='function')return'';atvLoad();if(!FD.data)return'';const me=atvMe(),L=FD.data.ev.filter(e=>e.t==='review'&&e.id===id&&e.u!==me);if(!L.length)return'';
  return`<h3 style="margin:22px 0 10px">Da comunidade</h3>${L.slice(0,10).map(e=>{const x=FD.data.us[e.u];return`<div class="rv"><div class="rh"><a href="#u-@${E(e.u)}"><b>${E(x.n)}</b></a><span class="stars">${stars(e.r||0)}</span><small class="mu">${atvAgo(e.ts)}</small><span class="rva"><a class="btn" href="#r-${E(e.u)}~${E(e.k)}">💬 ${e.c||0}</a><button class="btn lk ${st.lk&&st.lk['@'+e.u+':'+e.k]?'on':''}" onclick="atvLike('${E(e.u)}','${E(e.k)}')">${st.lk&&st.lk['@'+e.u+':'+e.k]?'♥':'♡'} ${atvLikes(e)}</button></span></div><p>${E(e.x.length>400?e.x.slice(0,400)+'…':e.x)}</p>${e.x.length>400?`<a href="#r-${E(e.u)}~${E(e.k)}" style="color:var(--ac);font-size:13px">Ler a resenha inteira</a>`:''}</div>`}).join('')}`}
+
+/* ===== Início: atividade recente = as suas + de quem você segue + as mais comentadas/curtidas de outros perfis ===== */
+function homeAct(){if(typeof atvLoad==='function')atvLoad();const me=atvMe(),fol=new Set(st.fol.filter(k=>typeof k==='string'&&k[0]==='@').map(k=>k.slice(1).toLowerCase())),now=Date.now(),L=[],seen=new Set();
+ const myAv=st.pf&&st.pf.av||'',add=x=>{const k=x.u+'|'+x.t+'|'+x.id;if(seen.has(k)||!I[x.id])return;seen.add(k);L.push(x)};
+ const V={review:'resenhou',log:'registrou',fav:'favoritou'};
+ /* as suas (deste navegador: aparecem na hora, com Editar) */
+ st.act.filter(a=>a.u==='me'&&I[a.id]).forEach((a,i)=>add({u:'me',me:1,t:a.t,id:a.id,r:a.r||0,x:a.x||'',ts:+a.ts||0,ord:-i,a,href:'#u-me',n:U.me.n,av:myAv,k:a.k||''}));
+ /* de quem você segue (perfis reais e de exemplo) */
+ const us=FD.data?FD.data.us:{},ev=FD.data?FD.data.ev:[];
+ ev.filter(e=>e.u!==me&&fol.has(e.u)).forEach(e=>add({u:e.u,t:V[e.t],id:e.id,r:e.r,x:e.x,ts:e.ts,e,href:'#u-@'+e.u,n:(us[e.u]||{}).n||e.u,av:(us[e.u]||{}).av||''}));
+ ACT.filter(a=>st.fol.includes(a.u)&&U[a.u]).forEach((a,i)=>add({u:a.u,t:a.t,id:a.id,r:a.r||0,x:a.x||'',ts:0,w:a.w,ord:-100-i,href:'#u-'+a.u,n:U[a.u].n,av:(U[a.u].pf||{}).av||''}));
+ /* de outros perfis com mais interação (curtidas + comentários) nos últimos 30 dias */
+ ev.filter(e=>e.t==='review'&&e.u!==me&&!fol.has(e.u)&&now-e.ts<30*864e5&&(atvLikes(e)+(e.c||0))>0).sort((a,b)=>(atvLikes(b)+(b.c||0)*2)-(atvLikes(a)+(a.c||0)*2)||b.ts-a.ts).slice(0,3)
+  .forEach(e=>add({u:e.u,t:'resenhou',id:e.id,r:e.r,x:e.x,ts:e.ts,e,hot:1,href:'#u-@'+e.u,n:(us[e.u]||{}).n||e.u,av:(us[e.u]||{}).av||''}));
+ L.sort((a,b)=>(b.ts||0)-(a.ts||0)||(b.ord||0)-(a.ord||0));
+ const rows=L.slice(0,10).map(x=>{const e=x.e,rk=e&&e.t==='review'?`<a class="hrc" href="#r-${E(e.u)}~${E(e.k)}" title="Abrir e comentar">💬 ${e.c||0}</a><button class="hrc${st.lk&&st.lk['@'+e.u+':'+e.k]?' on':''}" onclick="atvLike('${E(e.u)}','${E(e.k)}')" title="Curtir">♥ ${atvLikes(e)}</button>`:'',
+   own=x.me&&x.k&&me&&/^me\d{6,14}$/.test(x.k)?`<a class="hrc" href="#r-${E(me)}~${x.k}" title="Ver comentários">💬</a>`:'';
+  return`<div class="hr"><a class="hra-av" href="${x.href}" aria-label="Perfil de ${E(x.n)}">${atvAv({n:x.n,av:x.av})}</a><div class="hrb"><div class="hrl"><a class="hrn" href="${x.href}">${E(x.n)}</a> <span class="mu">${E(x.t)}</span> <a class="hrt" href="#i-${x.id}">${E(I[x.id].t)}</a>${x.r?` <span class="stars">${stars(x.r)}</span>`:''}${x.hot?' <span class="hrh">em alta</span>':''}<span class="hrw mu">${x.ts?atvAgo(x.ts):E(x.w||'agora')}</span>${rk}${own}${x.me?actEd(x.a):''}</div>${x.x?`<p class="rx">“${E(x.x.length>280?x.x.slice(0,280)+'…':x.x)}”</p>`:''}</div></div>`}).join('');
+ return rows||`<div class="em">${FD.busy&&!FD.data?'Carregando atividade…':'Nenhuma atividade ainda. Marque obras, escreva resenhas ou siga perfis pela busca.'}</div>`}
 </script>
 </body>
 </html>
